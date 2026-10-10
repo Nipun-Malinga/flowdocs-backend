@@ -20,14 +20,13 @@ out
 
 # Environment files
 .env
-application-*.yml
-application-*.properties
+.env.*
 
 # Test outputs
 test-output
 surefire-reports
 failsafe-reports
 
-# Docker
-Dockerfile.*
-docker-compose.*
+# Docker orchestration
+docker/compose*.yml
+taskfile.yml

@@ -1,13 +1,18 @@
-FROM maven:3.9-eclipse-temurin-24 AS build
+FROM maven:3.9-eclipse-temurin-24 AS development
 
 WORKDIR /app
 
 COPY pom.xml .
 
+RUN mvn -q dependency:go-offline
+
+CMD ["mvn", "spring-boot:run"]
+
+FROM development AS build
+
 COPY src ./src
 
 RUN mvn -q -DskipTests clean package
-
 
 FROM eclipse-temurin:24-jre-alpine AS production
 
@@ -23,4 +28,4 @@ USER app
 
 EXPOSE 8080
 
-ENTRYPOINT ["java","-jar","app.jar"]
+ENTRYPOINT ["java", "-jar", "app.jar"]

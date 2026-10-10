@@ -1,0 +1,22 @@
+services:
+  server:
+    image: doc-server-dev:latest
+    build:
+      target: development
+    env_file:
+      - ../.env
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+    volumes:
+      - ..:/app
+    command: [ "mvn", "spring-boot:run" ]
+
+  mysql:
+    env_file:
+      - ../.env
+    ports:
+      - "3307:3306"
+
+  redis:
+    ports:
+      - "6379:6379"

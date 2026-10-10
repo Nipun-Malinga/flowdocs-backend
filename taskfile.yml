@@ -1,0 +1,26 @@
+version: '3'
+
+tasks:
+  dev:up:
+    desc: Run Development Environment
+    cmd: docker compose -f docker/compose.yml -f docker/compose.dev.yml up --build -d
+
+  dev:down:
+    desc: Shut Down The Development Environment
+    cmd: docker compose -f docker/compose.yml -f docker/compose.dev.yml down
+
+  dev:delete:
+    desc: Delete Development Environment Including Volumes
+    cmd: docker compose -f docker/compose.yml -f docker/compose.dev.yml down --volumes
+
+  prod:build:
+    desc: Build Production Environment
+    cmd: docker compose -f docker/compose.yml -f docker/compose.prod.yml build
+
+  prod:up:
+    desc: Run Production Environment
+    cmd: docker compose -f docker/compose.yml -f docker/compose.prod.yml up -d
+
+  prod:down:
+    desc: Shut Down The Production Environment
+    cmd: docker compose -f docker/compose.yml -f docker/compose.prod.yml down
