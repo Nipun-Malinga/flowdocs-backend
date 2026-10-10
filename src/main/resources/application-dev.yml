@@ -17,3 +17,7 @@ spring:
         wait: only_if_started
       start:
         arguments: [ mysql, redis ]
+
+security:
+  jwt:
+    refresh-cookie-secure: ${JWT_REFRESH_COOKIE_SECURE:false}

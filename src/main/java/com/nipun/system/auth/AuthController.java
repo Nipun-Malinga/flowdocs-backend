@@ -1,6 +1,8 @@
 package com.nipun.system.auth;
 
 import com.nipun.system.auth.dtos.UserLoginRequest;
+import com.nipun.system.auth.exceptions.InvalidJwtTokenException;
+import com.nipun.system.auth.exceptions.JwtTokenNotFoundException;
 import com.nipun.system.shared.config.JwtConfig;
 import com.nipun.system.shared.dtos.JwtResponse;
 import com.nipun.system.shared.services.JwtService;
@@ -13,7 +15,6 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -44,7 +45,7 @@ public class AuthController {
         cookie.setMaxAge(Math.toIntExact(jwtConfig.getRefreshTokenExpiration()));
         cookie.setPath("/api/auth/refresh");
         cookie.setHttpOnly(true);
-        cookie.setSecure(true);
+        cookie.setSecure(jwtConfig.isRefreshCookieSecure());
         response.addCookie(cookie);
 
         return ResponseEntity.ok(new JwtResponse(accessToken.toString()));
@@ -54,14 +55,18 @@ public class AuthController {
     @PostMapping("/refresh")
     @Operation(summary = "JWT token refresh", description = "Refresh the access token")
     public ResponseEntity<JwtResponse> refresh(
-            @CookieValue("refreshToken")
+            @CookieValue(value = "refreshToken", required = false)
             @Parameter(description = "Refresh token issued by the server when login")
             String refreshToken
     ) {
-        var jwt = jwtService.parseToken(refreshToken);
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new JwtTokenNotFoundException("Missing refreshToken cookie. Log in again.");
+        }
+
+        var jwt = jwtService.parseRefreshToken(refreshToken);
 
         if (jwt == null || jwt.isExpired()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            throw new InvalidJwtTokenException();
         }
 
         var user = userService.findUser(jwt.getUserId());

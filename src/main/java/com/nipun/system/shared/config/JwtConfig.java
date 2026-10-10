@@ -15,6 +15,7 @@ public class JwtConfig {
     private String secretKey;
     private Long accessTokenExpiration;
     private Long refreshTokenExpiration;
+    private boolean refreshCookieSecure = true;
 
     public SecretKey getSecretKey() {
         return Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8));

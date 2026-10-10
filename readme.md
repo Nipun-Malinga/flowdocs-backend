@@ -194,12 +194,23 @@ Defined/used in `src/main/resources/application*.yml` and compose files:
 | `REDIS_HOST`                   | optional | Defaults to `localhost`; set to `redis` inside Docker    |
 | `REDIS_PORT`                   | optional | Defaults to `6379`                                       |
 | `JWT_SECRET_KEY`               | yes      | Secret for signing JWTs                                  |
-| `JWT_ACCESS_TOKEN_EXPIRATION`  | yes      | e.g., `15m`, `1h`                                        |
-| `JWT_REFRESH_TOKEN_EXPIRATION` | yes      | e.g., `7d`, `30d`                                        |
+| `JWT_ACCESS_TOKEN_EXPIRATION`  | yes      | Seconds, e.g., `900` for 15 minutes                       |
+| `JWT_REFRESH_TOKEN_EXPIRATION` | yes      | Seconds, e.g., `604800` for 7 days                        |
+| `JWT_REFRESH_COOKIE_SECURE`    | optional | Defaults to `false` in dev, `true` otherwise; use `true` for HTTPS |
 | `CLIENT_URL`                   | optional | Frontend origin for CORS                                 |
 | `AZURE_BLOB_SERVICE_ENDPOINT`  | optional | Azure Blob endpoint                                      |
 | `AZURE_BLOB_SERVICE_SAS_TOKEN` | optional | Azure Blob SAS token                                     |
 | `AZURE_BLOB_SERVICE_CONTAINER` | optional | Azure container name                                     |
+
+---
+
+Refresh access tokens with `POST /api/auth/refresh` using the `refreshToken` cookie issued by a fresh
+login. An access token in the Authorization header does not replace this cookie. Browser clients
+calling the API from another origin must use `credentials: "include"` (fetch) or
+`withCredentials: true` (Axios) for both login and refresh. The `dev` profile supports cookies over
+local HTTP; production uses secure cookies and requires HTTPS. Tokens issued before the signed
+`token_type` claim was introduced require logging in again. Refresh returns a JSON `error` with
+status 401 when its cookie is missing or its token is invalid or expired.
 
 ---
 
@@ -226,6 +237,7 @@ TODO: Document specific application destinations and message payloads.
 
 ## API and Docs
 
+- [Postman collections and setup](postman/README.md): all 51 REST endpoints, grouped into three collections with a shared local environment.
 - Swagger UI (springdoc):
     - `http://localhost:8080/swagger-ui/index.html`
     - OpenAPI JSON: `/v3/api-docs`

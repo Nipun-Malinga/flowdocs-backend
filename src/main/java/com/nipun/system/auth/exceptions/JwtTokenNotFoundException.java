@@ -4,4 +4,8 @@ public class JwtTokenNotFoundException extends RuntimeException {
     public JwtTokenNotFoundException() {
         super("Jwt token not found");
     }
+
+    public JwtTokenNotFoundException(String message) {
+        super(message);
+    }
 }

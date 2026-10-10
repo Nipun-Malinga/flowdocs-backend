@@ -39,7 +39,7 @@ public class AuthChannelInterceptor implements ChannelInterceptor {
             }
 
             var token = authHeader.replace("Bearer ", "");
-            var jwt = jwtService.parseToken(token);
+            var jwt = jwtService.parseAccessToken(token);
 
             if (jwt == null || jwt.isExpired()) {
                 throw new InvalidJwtTokenException();
