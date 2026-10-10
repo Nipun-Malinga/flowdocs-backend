@@ -7,7 +7,6 @@ import com.nipun.system.document.branch.BranchMapper;
 import com.nipun.system.document.branch.BranchRepository;
 import com.nipun.system.document.branch.exceptions.BranchNotFoundException;
 import com.nipun.system.document.permission.PermissionUtils;
-import com.nipun.system.document.permission.exceptions.UnauthorizedDocumentException;
 import com.nipun.system.document.trash.dtos.TrashBranchResponse;
 import com.nipun.system.document.trash.dtos.TrashDocumentResponse;
 import com.nipun.system.document.trash.exceptions.UnauthorizedBranchDeletionException;
@@ -18,6 +17,7 @@ import com.nipun.system.shared.utils.UserIdUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,8 +42,9 @@ public class TrashService {
                 .findByPublicId(documentId)
                 .orElseThrow(DocumentNotFoundException::new);
 
-        if (PermissionUtils.isUnauthorizedUser(userId, document))
-            throw new UnauthorizedDocumentException();
+        if (!PermissionUtils.isOwner(userId, document)) {
+            throw new AccessDeniedException("Only the document owner can move this document to trash");
+        }
 
         document.setTrashed(true);
 
@@ -59,11 +60,12 @@ public class TrashService {
                 .findByPublicIdAndDocumentPublicId(branchId, documentId)
                 .orElseThrow(BranchNotFoundException::new);
 
+        if (!PermissionUtils.isOwner(userId, branch.getDocument())) {
+            throw new AccessDeniedException("Only the document owner can move this branch to trash");
+        }
+
         if (branch.getBranchName().equals("main"))
             throw new UnauthorizedBranchDeletionException("You cannot delete main branch");
-
-        if (PermissionUtils.isUnauthorizedUser(userId, branch.getDocument()))
-            throw new UnauthorizedDocumentException();
 
         branch.setTrashed(true);
 
