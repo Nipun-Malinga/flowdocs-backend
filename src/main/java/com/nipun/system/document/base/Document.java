@@ -69,7 +69,7 @@ public class Document {
     @Column(name = "favorite")
     private boolean favorite;
 
-    @OneToOne(cascade = {CascadeType.REMOVE})
+    @ManyToOne
     @JoinColumn(name = "folder_id")
     private Folder folder;
 
