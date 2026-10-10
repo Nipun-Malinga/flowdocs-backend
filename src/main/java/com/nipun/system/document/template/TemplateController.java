@@ -6,6 +6,7 @@ import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -19,6 +20,7 @@ public class TemplateController {
     private final TemplateService templateService;
 
     @RateLimiter(name = "globalLimiter")
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public ResponseEntity<TemplateResponse> createTemplates(
             @RequestBody @Valid TemplateRequest request,
@@ -49,8 +51,9 @@ public class TemplateController {
     }
 
     @RateLimiter(name = "globalLimiter")
+    @PreAuthorize("hasRole('ADMIN')")
     @PatchMapping("/{templateId}")
-    public ResponseEntity<TemplateResponse> getResponse(
+    public ResponseEntity<TemplateResponse> updateTemplate(
             @PathVariable(name = "templateId") long templateId,
             @RequestBody @Valid TemplateRequest request
     ) {
@@ -59,6 +62,7 @@ public class TemplateController {
     }
 
     @RateLimiter(name = "globalLimiter")
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{templateId}")
     public ResponseEntity<Void> deleteTemplate(
             @PathVariable(name = "templateId") long templateId
