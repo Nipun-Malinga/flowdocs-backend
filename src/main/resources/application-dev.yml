@@ -1,0 +1,19 @@
+spring:
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE}?createDatabaseIfNotExist=true
+    username: ${MYSQL_USER}
+    password: ${MYSQL_PASSWORD}
+
+  jpa:
+    show-sql: true
+
+  docker:
+    compose:
+      file:
+        - docker/compose.yml
+        - docker/compose.dev.yml
+      lifecycle-management: start-and-stop
+      readiness:
+        wait: only_if_started
+      start:
+        arguments: [ mysql, redis ]

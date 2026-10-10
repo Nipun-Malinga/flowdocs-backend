@@ -57,8 +57,18 @@ src/main/java/com/nipun/system
 └── user/websocket   # Presence, listeners, services
 
 src/main/resources
-├── application.yml   # Spring configuration (DB, Redis, JWT, OpenAPI, etc.)
-└── db/migration      # Flyway migrations
+├── application.yml       # Shared Spring configuration
+├── application-dev.yml   # Development datasource, JPA, and Compose settings
+├── application-prod.yml  # Production datasource, JPA, and Compose settings
+└── db/migration          # Flyway migrations
+
+docker
+├── compose.yml       # Shared services, networks, and volumes
+├── compose.dev.yml   # Development overrides
+├── compose.prod.yml  # Production overrides
+└── Dockerfile        # Development and production build stages
+
+taskfile.yml          # Docker Compose tasks
 ```
 
 ---
@@ -66,6 +76,7 @@ src/main/resources
 ## Requirements
 
 - Docker & Docker Compose
+- Task (go-task) for the commands below
 - JDK 24+
 - Maven 3.9+ (or use `./mvnw`)
 
@@ -75,12 +86,14 @@ src/main/resources
 
 There are two common workflows: all-in-Docker, or local app with Dockerized services.
 
+Copy `.env.example` to `.env` and fill in the required values before starting development services.
+
 ### A. Run everything via Docker Compose
 
 1) Start services and app
 
 ```bash
-docker compose -f compose.yml up -d
+task dev:up
 ```
 
 This will:
@@ -89,20 +102,22 @@ This will:
 - Start MySQL 8 (exposed as host 3307 → container 3306)
 - Start Redis 8.2.1 (6379)
 
-Spring profile: `dev` (see `SPRING_PROFILES_ACTIVE` in `compose.yml`).
+Spring profile: `dev` (see `SPRING_PROFILES_ACTIVE` in `docker/compose.dev.yml`).
 
 2) Stop
 
 ```bash
-docker compose down
+task dev:down
 ```
+
+Use `task dev:delete` to stop development services and delete their data volumes.
 
 ### B. Run app locally with Dockerized MySQL/Redis
 
 1) Start infra only
 
 ```bash
-docker compose up -d
+docker compose -f docker/compose.yml -f docker/compose.dev.yml up -d mysql redis
 ```
 
 2) Export environment for local run
@@ -110,39 +125,63 @@ docker compose up -d
 ```bash
 export MYSQL_HOST=localhost
 export MYSQL_PORT=3307
+export REDIS_HOST=localhost
+export REDIS_PORT=6379
 # Also export: MYSQL_DATABASE, MYSQL_USER, MYSQL_PASSWORD, JWT_SECRET_KEY, ... (see Env Vars below)
 ```
 
 3) Run the app
 
 ```bash
-./mvnw spring-boot:run
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
+
+The `dev` profile can also start MySQL and Redis through Spring Boot's Docker Compose integration.
 
 ### Build a jar and run
 
 ```bash
 ./mvnw clean package
-java -jar target/document-management-system-0.0.1-SNAPSHOT.jar
+java -jar target/document-management-system-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
 ```
+
+Set the required production environment variables before running the jar directly.
 
 ### Production (example)
 
-- Dockerfile: `Dockerfile.prod`
-- Compose: `compose.prod.yml`
+- Dockerfile: `docker/Dockerfile` (`production` stage)
+- Compose: `docker/compose.yml` with `docker/compose.prod.yml`
+- Environment: copy `.env.prod.example` to `.env.prod` and fill in the production values
 
 Example (adjust to your registry and env):
 
 ```bash
-docker build -f Dockerfile.prod -t dms:prod .
-docker compose -f compose.prod.yml up -d
+task prod:build
+task prod:up
 ```
+
+Stop production services with `task prod:down`. Use `task --list` to see all tasks.
+
+Both environments use the `document-management-system` Compose project and its existing data volumes.
+Run one environment at a time.
+
+### Spring Profiles
+
+Shared settings stay in `application.yml`; Spring loads `application-dev.yml` or `application-prod.yml`
+when the corresponding profile is active.
+
+- `dev`: local MySQL defaults to `localhost:3307`, SQL logging is enabled, and Spring Boot manages development infrastructure.
+- `prod`: MySQL uses `MYSQL_HOST` and `MYSQL_PORT`, SQL logging is disabled, and infrastructure is managed through Task.
+
+Select a profile with `SPRING_PROFILES_ACTIVE=dev` or `SPRING_PROFILES_ACTIVE=prod`,
+`-Dspring-boot.run.profiles=dev` when using Maven, or `--spring.profiles.active=prod` when running a jar.
+The Docker Compose overrides already select the appropriate profile and container hostnames.
 
 ---
 
 ## Environment Variables
 
-Defined/used in `src/main/resources/application.yml` and compose files:
+Defined/used in `src/main/resources/application*.yml` and compose files:
 
 | Variable                       | Required | Notes                                                    |
 |--------------------------------|----------|----------------------------------------------------------|
@@ -152,6 +191,8 @@ Defined/used in `src/main/resources/application.yml` and compose files:
 | `MYSQL_USER`                   | yes      | Application DB user                                      |
 | `MYSQL_PASSWORD`               | yes      | Application DB password                                  |
 | `MYSQL_ROOT_PASSWORD`          | optional | Used by MySQL container initialization                   |
+| `REDIS_HOST`                   | optional | Defaults to `localhost`; set to `redis` inside Docker    |
+| `REDIS_PORT`                   | optional | Defaults to `6379`                                       |
 | `JWT_SECRET_KEY`               | yes      | Secret for signing JWTs                                  |
 | `JWT_ACCESS_TOKEN_EXPIRATION`  | yes      | e.g., `15m`, `1h`                                        |
 | `JWT_REFRESH_TOKEN_EXPIRATION` | yes      | e.g., `7d`, `30d`                                        |
@@ -208,11 +249,13 @@ TODO: Document specific application destinations and message payloads.
 
 ## Scripts and Useful Commands
 
-- Start everything (dev): `docker compose up -d`
-- Start only DB/Cache: `docker compose up -d mysql redis`
-- Run app locally: `./mvnw spring-boot:run`
+- Start everything (dev): `task dev:up`
+- Stop development: `task dev:down`
+- Start only DB/Cache: `docker compose -f docker/compose.yml -f docker/compose.dev.yml up -d mysql redis`
+- Build and start production: `task prod:build`, then `task prod:up`
+- Run app locally: `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev`
 - Run tests: `./mvnw test`
-- Format package and run: `./mvnw clean package && java -jar target/document-management-system-0.0.1-SNAPSHOT.jar`
+- Format package and run: `./mvnw clean package && java -jar target/document-management-system-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod`
 
 ---
 
