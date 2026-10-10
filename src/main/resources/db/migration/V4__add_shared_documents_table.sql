@@ -8,6 +8,6 @@ CREATE TABLE shared_documents
         FOREIGN KEY (document_id) REFERENCES documents (id) ON DELETE CASCADE,
     CONSTRAINT fk_shared_user_id
         FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
-    CONSTRAINT fk_shared_primary_key
-        PRIMARY KEY (document_id, user_id)
+    CONSTRAINT uq_shared_document_user
+        UNIQUE (document_id, user_id)
 );
