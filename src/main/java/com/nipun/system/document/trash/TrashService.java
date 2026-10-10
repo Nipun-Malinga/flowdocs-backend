@@ -9,6 +9,7 @@ import com.nipun.system.document.branch.exceptions.BranchNotFoundException;
 import com.nipun.system.document.permission.PermissionUtils;
 import com.nipun.system.document.trash.dtos.TrashBranchResponse;
 import com.nipun.system.document.trash.dtos.TrashDocumentResponse;
+import com.nipun.system.document.trash.exceptions.TrashNotFoundException;
 import com.nipun.system.document.trash.exceptions.UnauthorizedBranchDeletionException;
 import com.nipun.system.shared.dtos.CountResponse;
 import com.nipun.system.shared.dtos.PaginatedData;
@@ -190,7 +191,15 @@ public class TrashService {
                 branch.setTrashed(false);
                 branchRepository.save(branch);
             }
-            case DELETE -> branchRepository.delete(branch);
+            case DELETE -> {
+                if (branch.getBranchName().equals("main"))
+                    throw new UnauthorizedBranchDeletionException("You cannot delete main branch");
+
+                if (!branch.isTrashed())
+                    throw new TrashNotFoundException("Branch is not in trash");
+
+                branchRepository.delete(branch);
+            }
         }
     }
 
