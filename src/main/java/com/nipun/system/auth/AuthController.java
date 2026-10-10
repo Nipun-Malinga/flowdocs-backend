@@ -42,7 +42,7 @@ public class AuthController {
 
         var cookie = new Cookie("refreshToken", refreshToken.toString());
         cookie.setMaxAge(Math.toIntExact(jwtConfig.getRefreshTokenExpiration()));
-        cookie.setPath("/auth/refresh");
+        cookie.setPath("/api/auth/refresh");
         cookie.setHttpOnly(true);
         cookie.setSecure(true);
         response.addCookie(cookie);
