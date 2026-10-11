@@ -1,12 +1,18 @@
 package com.nipun.system.shared.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nipun.system.shared.filters.JwtAuthenticationFilter;
 import com.nipun.system.user.UserDetailsServiceImpl;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.AllArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -22,6 +28,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import java.io.IOException;
+import java.net.URI;
+
 @AllArgsConstructor
 @EnableWebSecurity
 @EnableMethodSecurity
@@ -30,6 +39,7 @@ public class SecurityConfig {
 
     private final UserDetailsServiceImpl userDetailsServiceImpl;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final ObjectMapper objectMapper;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -53,11 +63,14 @@ public class SecurityConfig {
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(config -> {
                     config.accessDeniedHandler(
-                            (_, response, _) ->
-                                    response.setStatus(HttpStatus.FORBIDDEN.value()));
+                            (request, response, _) -> writeProblemDetail(request, response, HttpStatus.FORBIDDEN,
+                                    "You do not have permission to access this resource."));
                     config.authenticationEntryPoint(
-                            (_, response, _) ->
-                                    response.setStatus(HttpStatus.UNAUTHORIZED.value()));
+                            (request, response, _) -> {
+                                response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+                                writeProblemDetail(request, response, HttpStatus.UNAUTHORIZED,
+                                        "Authentication is required to access this resource.");
+                            });
                 })
                 .build();
     }
@@ -80,5 +93,16 @@ public class SecurityConfig {
         provider.setPasswordEncoder(passwordEncoder());
 
         return provider;
+    }
+
+    private void writeProblemDetail(
+            HttpServletRequest request, HttpServletResponse response, HttpStatus status, String detail
+    ) throws IOException {
+        var problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setInstance(URI.create(request.getRequestURI()));
+
+        response.setStatus(status.value());
+        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        objectMapper.writeValue(response.getOutputStream(), problem);
     }
 }

@@ -1,16 +1,12 @@
 package com.nipun.system.document.trash;
 
-import com.nipun.system.document.trash.exceptions.TrashNotFoundException;
-import com.nipun.system.document.trash.exceptions.UnauthorizedBranchDeletionException;
 import com.nipun.system.shared.dtos.CountResponse;
-import com.nipun.system.shared.dtos.ErrorResponse;
 import com.nipun.system.shared.dtos.PaginatedData;
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -148,21 +144,4 @@ public class TrashController {
         return ResponseEntity.ok(trashService.getTrashedBranchesCount());
     }
 
-    @ExceptionHandler(UnauthorizedBranchDeletionException.class)
-    public ResponseEntity<ErrorResponse> handleUnauthorizedBranchDeletionException(
-            UnauthorizedBranchDeletionException exception
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse(exception.getMessage()));
-    }
-
-    @ExceptionHandler(TrashNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleTrashNotFoundException(
-            TrashNotFoundException exception
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(new ErrorResponse(exception.getMessage()));
-    }
 }

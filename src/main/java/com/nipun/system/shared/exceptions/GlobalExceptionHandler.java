@@ -5,205 +5,136 @@ import com.nipun.system.auth.exceptions.InvalidJwtTokenException;
 import com.nipun.system.auth.exceptions.JwtTokenNotFoundException;
 import com.nipun.system.document.base.exceptions.DocumentNotFoundException;
 import com.nipun.system.document.branch.exceptions.BranchNotFoundException;
+import com.nipun.system.document.branch.exceptions.BranchTitleAlreadyExistsException;
 import com.nipun.system.document.diff.exceptions.PatchFailedException;
+import com.nipun.system.document.folder.exceptions.FolderNotFoundException;
 import com.nipun.system.document.permission.exceptions.ReadOnlyDocumentException;
 import com.nipun.system.document.permission.exceptions.UnauthorizedDocumentException;
 import com.nipun.system.document.template.exceptions.TemplateNotFoundException;
 import com.nipun.system.document.trash.exceptions.TrashAlreadyExistsException;
+import com.nipun.system.document.trash.exceptions.TrashNotFoundException;
+import com.nipun.system.document.trash.exceptions.UnauthorizedBranchDeletionException;
 import com.nipun.system.document.version.exceptions.VersionNotFoundException;
 import com.nipun.system.filemanager.exceptions.FileUploadFailedException;
 import com.nipun.system.filemanager.exceptions.InvalidFileTypeException;
-import com.nipun.system.shared.dtos.ErrorResponse;
+import com.nipun.system.user.exceptions.EmailAlreadyRegisteredException;
 import com.nipun.system.user.exceptions.UserNotFoundException;
 import com.nipun.system.user.exceptions.UsernameAlreadyExistsException;
 import io.github.resilience4j.ratelimiter.RequestNotPermitted;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.jspecify.annotations.NonNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
+import org.springframework.http.*;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
-@ControllerAdvice
-public class GlobalExceptionHandler {
+@RestControllerAdvice
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler({JwtTokenNotFoundException.class, InvalidJwtTokenException.class})
-    public ResponseEntity<ErrorResponse> handleInvalidAuthenticationToken(RuntimeException exception) {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(new ErrorResponse(exception.getMessage()));
+    public ProblemDetail handleInvalidAuthenticationToken(RuntimeException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, exception.getMessage());
     }
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleRequestBodyException(
-            MethodArgumentNotValidException exception
-    ) {
-        Map<String, String> errors = new HashMap<>();
-
-        exception
-                .getBindingResult()
-                .getFieldErrors()
-                .forEach(error ->
-                        errors.put(error.getField(), error.getDefaultMessage())
-                );
-
-        return ResponseEntity.badRequest().body(new ErrorResponse(errors));
+    @ExceptionHandler({BadCredentialsException.class, AuthenticationException.class})
+    public ProblemDetail handleBadCredentialsException() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Invalid credentials.");
     }
 
-    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidRequestDataException() {
-        return ResponseEntity
-                .badRequest()
-                .body(new ErrorResponse("Invalid request datatype"));
+    @ExceptionHandler({
+            UserNotFoundException.class, DocumentNotFoundException.class, BranchNotFoundException.class,
+            FolderNotFoundException.class, VersionNotFoundException.class, TemplateNotFoundException.class,
+            TrashNotFoundException.class
+    })
+    public ProblemDetail handleResourceNotFound(RuntimeException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 
-    @ExceptionHandler(UserNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleUserNotFoundException(
-            UserNotFoundException exception
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(new ErrorResponse(exception.getMessage()));
+    @ExceptionHandler({
+            UnauthorizedDocumentException.class, ReadOnlyDocumentException.class, UnauthorizedOperationException.class
+    })
+    public ProblemDetail handleForbiddenOperation(RuntimeException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
     }
 
-    @ExceptionHandler(BadCredentialsException.class)
-    public ResponseEntity<ErrorResponse> handleBadCredentialsException() {
-        return ResponseEntity
-                .status(HttpStatus.UNAUTHORIZED)
-                .body(new ErrorResponse("Invalid Credentials"));
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail handleAccessDeniedException() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN,
+                "You do not have permission to access this resource.");
     }
 
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ErrorResponse> handleHttpMessageNotReadableException() {
-        return ResponseEntity
-                .badRequest()
-                .body(new ErrorResponse("Malformed JSON or missing fields"));
+    @ExceptionHandler({
+            UsernameAlreadyExistsException.class, EmailAlreadyRegisteredException.class,
+            BranchTitleAlreadyExistsException.class, TrashAlreadyExistsException.class
+    })
+    public ProblemDetail handleConflict(RuntimeException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
 
-    @ExceptionHandler(DocumentNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleDocumentNotFoundException(
-            DocumentNotFoundException exception
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(new ErrorResponse(exception.getMessage()));
-    }
-
-    @ExceptionHandler(BranchNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleBranchNotFoundException(
-            BranchNotFoundException exception
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(new ErrorResponse(exception.getMessage()));
-    }
-
-    @ExceptionHandler(UnauthorizedDocumentException.class)
-    public ResponseEntity<ErrorResponse> handleNoSharedDocumentException(
-            UnauthorizedDocumentException exception
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse(exception.getMessage()));
-    }
-
-    @ExceptionHandler(ReadOnlyDocumentException.class)
-    public ResponseEntity<ErrorResponse> handleReadOnlyDocumentException(
-            ReadOnlyDocumentException exception
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.FORBIDDEN)
-                .body(new ErrorResponse(exception.getMessage()));
-    }
-
-    @ExceptionHandler(VersionNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleDocumentVersionNotFoundException(
-            VersionNotFoundException exception
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(new ErrorResponse(exception.getMessage()));
-    }
-
-    @ExceptionHandler(PatchFailedException.class)
-    public ResponseEntity<ErrorResponse> handlePatchFailedException(
-            PatchFailedException exception
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ErrorResponse(exception.getMessage()));
-    }
-
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ErrorResponse> handleIllegalArgumentException(
-            IllegalArgumentException exception
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ErrorResponse(exception.getMessage()));
-    }
-
-    @ExceptionHandler(UsernameAlreadyExistsException.class)
-    public ResponseEntity<ErrorResponse> handleUsernameAlreadyExistsException(
-            UsernameAlreadyExistsException exception
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ErrorResponse(exception.getMessage()));
-    }
-
-    @ExceptionHandler(FileUploadFailedException.class)
-    public ResponseEntity<ErrorResponse> handleFileUploadFailedException(
-            FileUploadFailedException exception
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ErrorResponse(exception.getMessage()));
-    }
-
-    @ExceptionHandler(InvalidFileTypeException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidFileTypeException(
-            InvalidFileTypeException exception
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse(exception.getMessage()));
-    }
-
-    @ExceptionHandler(UnauthorizedOperationException.class)
-    public ResponseEntity<ErrorResponse> handleUnauthorizedOperationException(
-            UnauthorizedOperationException exception
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.UNAUTHORIZED)
-                .body(new ErrorResponse(exception.getMessage()));
-    }
-
-    @ExceptionHandler(TemplateNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleTemplateNotFoundException(
-            TemplateNotFoundException exception
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(new ErrorResponse(exception.getMessage()));
+    @ExceptionHandler({IllegalArgumentException.class, InvalidFileTypeException.class, UnauthorizedBranchDeletionException.class})
+    public ProblemDetail handleBadRequest(RuntimeException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 
     @ExceptionHandler(RequestNotPermitted.class)
-    public ResponseEntity<ErrorResponse> handleRateLimit() {
-        return ResponseEntity
-                .status(HttpStatus.TOO_MANY_REQUESTS)
-                .body(new ErrorResponse("Too many requests. Please try again later."));
+    public ProblemDetail handleRateLimit() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS,
+                "Too many requests. Please try again later.");
     }
 
-    @ExceptionHandler(TrashAlreadyExistsException.class)
-    public ResponseEntity<ErrorResponse> handleTrashAlreadyExistsException(
-            TrashAlreadyExistsException exception
+    @ExceptionHandler({PatchFailedException.class, FileUploadFailedException.class, Exception.class})
+    public ProblemDetail handleUnexpectedException(Exception exception) {
+        log.error("Request processing failed", exception);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
+                "An unexpected error occurred. Please try again later.");
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(
+            MethodArgumentNotValidException exception,
+            @NonNull HttpHeaders headers,
+            @NonNull HttpStatusCode status,
+            @NonNull WebRequest request
     ) {
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(new ErrorResponse(exception.getMessage()));
+        Map<String, String> errors = new LinkedHashMap<>();
+        exception.getBindingResult().getFieldErrors()
+                .forEach(error -> errors.put(error.getField(), error.getDefaultMessage()));
+
+        var problem = ProblemDetail.forStatusAndDetail(status, "Request validation failed.");
+        problem.setProperty("errors", errors);
+        return handleExceptionInternal(exception, problem, headers, status, request);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleTypeMismatch(
+            @NonNull TypeMismatchException exception,
+            @NonNull HttpHeaders headers,
+            @NonNull HttpStatusCode status,
+            @NonNull WebRequest request
+    ) {
+        var problem = ProblemDetail.forStatusAndDetail(status, "Invalid request datatype.");
+        return handleExceptionInternal(exception, problem, headers, status, request);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(
+            @NonNull HttpMessageNotReadableException exception,
+            @NonNull HttpHeaders headers,
+            @NonNull HttpStatusCode status,
+            @NonNull WebRequest request
+    ) {
+        var problem = ProblemDetail.forStatusAndDetail(status, "Malformed JSON or missing request body.");
+        return handleExceptionInternal(exception, problem, headers, status, request);
     }
 }
