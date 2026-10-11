@@ -39,7 +39,8 @@ public class DocumentReadAuthorization {
         var compareBranch = branchRepository.findByPublicIdAndDocumentId(compare, document.getId())
                 .orElseThrow(BranchNotFoundException::new);
 
-        if (baseBranch.getStatus() == Status.PUBLIC && compareBranch.getStatus() == Status.PUBLIC)
+        if (document.getStatus() == Status.PUBLIC
+                && baseBranch.getStatus() == Status.PUBLIC && compareBranch.getStatus() == Status.PUBLIC)
             return true;
 
         return requireDocumentAccess(document);

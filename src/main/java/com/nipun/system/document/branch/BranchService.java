@@ -155,7 +155,8 @@ public class BranchService {
                 .findByPublicIdAndDocumentId(compare, document.getId())
                 .orElseThrow(BranchNotFoundException::new);
 
-        if (baseBranch.getStatus().equals(Status.PUBLIC) && compareBranch.getStatus().equals(Status.PUBLIC))
+        if (document.getStatus() == Status.PUBLIC
+                && baseBranch.getStatus() == Status.PUBLIC && compareBranch.getStatus() == Status.PUBLIC)
             return diffUtils.buildDiffResponse(baseBranch.getBranchContent(), compareBranch.getBranchContent());
 
         var userId = UserIdUtils.getUserIdFromContext();
