@@ -38,7 +38,7 @@ public class UserController {
     }
 
     @RateLimiter(name = "globalLimiter")
-    @GetMapping("/{email}")
+    @GetMapping("/find/{email}")
     @Operation(summary = "Find user", description = "Find user based by email")
     public ResponseEntity<UserResponse> findUser(
             @PathVariable(name = "email")
@@ -46,7 +46,6 @@ public class UserController {
             String email
     ) {
         var userDto = userService.findUser(email);
-
         return ResponseEntity.ok(userDto);
     }
 
