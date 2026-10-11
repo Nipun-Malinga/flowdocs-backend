@@ -20,6 +20,8 @@ public class PermissionUtils {
     }
 
     public static boolean isReadOnlyUser(Long userId, Document document) {
+        if (isOwner(userId, document)) return false;
+
         return document.getSharedUsers()
                 .stream()
                 .anyMatch(user ->

@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @RequiredArgsConstructor
@@ -39,6 +40,9 @@ public class SharedDocumentService {
         var document = documentRepository
                 .findByPublicIdAndOwnerId(documentId, userId)
                 .orElseThrow(DocumentNotFoundException::new);
+
+        if (Objects.equals(request.getUserId(), userId))
+            throw new IllegalArgumentException("You cannot share a document with its owner.");
 
         var sharedUser = userRepository
                 .findById(request.getUserId())

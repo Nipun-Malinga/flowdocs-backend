@@ -89,12 +89,16 @@ public class BranchService {
         );
     }
 
+    @Transactional(readOnly = true)
     public CountResponse getAllBranchCount(UUID documentId) {
         var userId = UserIdUtils.getUserIdFromContext();
 
         var document = documentRepository
-                .findByPublicIdAndOwnerId(documentId, userId)
+                .findByPublicId(documentId)
                 .orElseThrow(DocumentNotFoundException::new);
+
+        if (PermissionUtils.isUnauthorizedUser(userId, document))
+            throw new UnauthorizedDocumentException();
 
         return new CountResponse(branchRepository.countAllByDocumentId(document.getId()));
     }
