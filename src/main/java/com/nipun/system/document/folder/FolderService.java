@@ -73,7 +73,7 @@ public class FolderService {
 
         var documents = documentRepository.findByPublicIdAndOwnerId(documentId, userId).orElseThrow(DocumentNotFoundException::new);
 
-        var folder = folderRepository.findByPublicId(folderId).orElseThrow(FolderNotFoundException::new);
+        var folder = folderRepository.findByPublicIdAndOwnerId(folderId, userId).orElseThrow(FolderNotFoundException::new);
 
         documents.setFolder(folder);
 

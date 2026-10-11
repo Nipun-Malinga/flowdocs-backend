@@ -10,5 +10,5 @@ import java.util.UUID;
 public interface FolderRepository extends JpaRepository<Folder, Long> {
     Optional<Folder> findByOwnerIdAndParentFolderPublicId(Long ownerId, UUID parentFolderPublicId);
 
-    Optional<Folder> findByPublicId(UUID folderId);
+    Optional<Folder> findByPublicIdAndOwnerId(UUID folderId, Long ownerId);
 }
