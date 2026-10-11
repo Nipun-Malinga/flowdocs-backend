@@ -7,7 +7,6 @@ import com.nipun.system.document.template.Template;
 import com.nipun.system.user.User;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Component
@@ -18,8 +17,6 @@ public class DocumentFactory {
                 .owner(user)
                 .title(title)
                 .status(status)
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
                 .trashed(false)
                 .favorite(false)
                 .build();
@@ -34,8 +31,6 @@ public class DocumentFactory {
                 .document(document)
                 .content(content)
                 .owner(user)
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
                 .status(Status.PUBLIC)
                 .trashed(false)
                 .build();

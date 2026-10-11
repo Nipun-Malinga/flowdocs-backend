@@ -23,6 +23,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @AllArgsConstructor
@@ -140,6 +141,10 @@ public class VersionService {
                 .orElseThrow(VersionNotFoundException::new);
 
         branch.setBranchContent(version.getVersionContent());
+        // Content is a separate entity; dirty both parents so @UpdateTimestamp runs.
+        var updatedAt = LocalDateTime.now();
+        branch.setUpdatedAt(updatedAt);
+        document.setUpdatedAt(updatedAt);
 
         branchRepository.save(branch);
     }

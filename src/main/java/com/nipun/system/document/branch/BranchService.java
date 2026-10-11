@@ -22,6 +22,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Log4j2
@@ -138,6 +139,10 @@ public class BranchService {
                 .orElseThrow(BranchNotFoundException::new);
 
         branch.setBranchContent(content);
+        // Content is a separate entity; dirty both parents so @UpdateTimestamp runs.
+        var updatedAt = LocalDateTime.now();
+        branch.setUpdatedAt(updatedAt);
+        document.setUpdatedAt(updatedAt);
 
         branchRepository.save(branch);
 
@@ -190,6 +195,10 @@ public class BranchService {
                 .orElseThrow(BranchNotFoundException::new);
 
         baseBranch.setBranchContent(mergeBranch.getBranchContent());
+        // Content is a separate entity; dirty both parents so @UpdateTimestamp runs.
+        var updatedAt = LocalDateTime.now();
+        baseBranch.setUpdatedAt(updatedAt);
+        document.setUpdatedAt(updatedAt);
 
         branchRepository.save(baseBranch);
     }

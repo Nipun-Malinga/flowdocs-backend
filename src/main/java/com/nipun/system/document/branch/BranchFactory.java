@@ -6,7 +6,6 @@ import com.nipun.system.document.content.Content;
 import com.nipun.system.user.User;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Component
@@ -22,7 +21,6 @@ public class BranchFactory {
                 .document(document)
                 .content(branchContent)
                 .owner(owner)
-                .createdAt(LocalDateTime.now())
                 .status(Status.PUBLIC)
                 .trashed(false)
                 .build();
