@@ -12,7 +12,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.util.UriComponentsBuilder;
+
+import java.net.URI;
 
 @RequiredArgsConstructor
 @RestController
@@ -28,12 +29,11 @@ public class FileManagerController {
     public ResponseEntity<FileUploadResponse> receiveImage(
             @RequestParam("file")
             @Parameter(description = "The request file")
-            MultipartFile file,
-            UriComponentsBuilder uriBuilder
+            MultipartFile file
     ) {
         var fileUrl = fileManagerService.uploadFileToCloud(file);
 
-        var uri = uriBuilder.path(fileUrl).build().toUri();
+        var uri = URI.create(fileUrl);
 
         return ResponseEntity.created(uri).body(new FileUploadResponse(fileUrl));
     }

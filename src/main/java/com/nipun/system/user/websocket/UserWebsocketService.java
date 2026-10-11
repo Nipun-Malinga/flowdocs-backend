@@ -6,28 +6,23 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.security.Principal;
-import java.util.HashSet;
-import java.util.Set;
 
 @RequiredArgsConstructor
 @Service
 public class UserWebsocketService {
-    private final UserCacheServiceImpl userRedisCacheService;
+    private final UserCacheService userRedisCacheService;
 
     public void addConnectedSessionToCache(String sessionId, Principal principal) {
         var userId = UserIdUtils.getUserIdFromPrincipal(principal);
         userRedisCacheService.putConnectedSession(sessionId, userId);
-        addConnectedUsersToCache(userId);
     }
 
     public Boolean isUserOnline(Long userId) {
-        Set<Long> users = userRedisCacheService.getConnectedUsers();
+        return userRedisCacheService.isUserOnline(userId);
+    }
 
-        if (users != null) {
-            return users.contains(userId);
-        }
-
-        return false;
+    public void refreshConnectedSession(String sessionId) {
+        userRedisCacheService.refreshConnectedSession(sessionId);
     }
 
     public WebsocketPayload<Boolean> broadcastConnectedUser(String sessionId) {
@@ -40,35 +35,10 @@ public class UserWebsocketService {
     }
 
     public WebsocketPayload<Boolean> removeConnectedUser(String sessionId) {
-        var userId = userRedisCacheService.getConnectedUserIdFromSession(sessionId);
+        var userId = userRedisCacheService.removeConnectedSession(sessionId);
 
         if (userId == null) return null;
 
-        removeDisconnectedUserFromCache(userId);
-
-        userRedisCacheService.removeConnectedSession(sessionId);
-
-        var userStatus = isUserOnline(userId);
-
-        return new WebsocketPayload<>("/user/" + userId + "/status", userStatus);
-    }
-
-    private void addConnectedUsersToCache(Long userId) {
-        Set<Long> users = userRedisCacheService.getConnectedUsers();
-
-        if (users == null) users = new HashSet<>();
-
-        users.add(userId);
-
-        userRedisCacheService.putConnectedUsers(users);
-    }
-
-    private void removeDisconnectedUserFromCache(Long userId) {
-        Set<Long> users = userRedisCacheService.getConnectedUsers();
-
-        if (users != null) {
-            users.remove(userId);
-            userRedisCacheService.putConnectedUsers(users);
-        }
+        return new WebsocketPayload<>("/user/" + userId + "/status", isUserOnline(userId));
     }
 }

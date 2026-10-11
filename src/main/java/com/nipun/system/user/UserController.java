@@ -29,15 +29,16 @@ public class UserController {
         var userDto = userService.registerUser(request, Role.USER);
 
         var uri = uriBuilder
-                .path("/users/{userId}")
-                .buildAndExpand(userDto.getId())
+                .path("/api/users/{email}")
+                .encode()
+                .buildAndExpand(userDto.getEmail())
                 .toUri();
 
         return ResponseEntity.created(uri).body(userDto);
     }
 
     @RateLimiter(name = "globalLimiter")
-    @GetMapping("/find/{email}")
+    @GetMapping("/{email}")
     @Operation(summary = "Find user", description = "Find user based by email")
     public ResponseEntity<UserResponse> findUser(
             @PathVariable(name = "email")

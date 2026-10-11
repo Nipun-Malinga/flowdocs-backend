@@ -1,97 +1,134 @@
 package com.nipun.system.user.websocket;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.cache.CacheManager;
-import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.data.redis.core.RedisOperations;
+import org.springframework.data.redis.core.SessionCallback;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
-import java.util.Set;
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.function.Consumer;
 
 @RequiredArgsConstructor
 @Service
 public class UserCacheServiceImpl implements UserCacheService {
 
-    private final CacheManager cacheManager;
-    private final ObjectMapper objectMapper;
-    private final RedisTemplate<String, Object> redisTemplate;
+    private static final int TRANSACTION_RETRY_LIMIT = 16;
+    private final StringRedisTemplate redisTemplate;
 
     @Value("${cache.names.user.websocket.user-connection.users}")
-    private String USERS;
+    private String usersCache;
     @Value("${cache.names.user.websocket.user-connection.sessions}")
-    private String SESSIONS;
+    private String sessionsCache;
     @Value("${cache.names.user.websocket.cache-ttl}")
-    private int CACHE_EXPIRE_TTL;
+    private int cacheExpireTtl;
 
     @Override
     public Long getConnectedUserIdFromSession(String sessionId) {
-        var cache = cacheManager.getCache(SESSIONS);
-
-        if (cache == null) return null;
-
-        var userId = cache.get(sessionId, String.class);
-
-        if (userId == null) return null;
-
-        refreshTTL(SESSIONS, sessionId);
-
-        return objectMapper.convertValue(userId, new TypeReference<>() {
-        });
+        var userId = redisTemplate.opsForValue().get(sessionKey(sessionId));
+        return userId == null ? null : Long.valueOf(userId);
     }
 
     @Override
     public void putConnectedSession(String sessionId, Long userId) {
-        var cache = cacheManager.getCache(SESSIONS);
-
-        if (cache == null) return;
-
-        cache.put(sessionId, userId.toString());
-
-        refreshTTL(SESSIONS, sessionId);
+        recordSession(sessionId, userId, true);
     }
 
     @Override
-    public void removeConnectedSession(String sessionId) {
-        var cache = cacheManager.getCache(SESSIONS);
-
-        if (cache == null) return;
-
-        cache.evict(sessionId);
+    public void refreshConnectedSession(String sessionId) {
+        var userId = getConnectedUserIdFromSession(sessionId);
+        if (userId != null) {
+            recordSession(sessionId, userId, false);
+        }
     }
 
     @Override
-    public Set<Long> getConnectedUsers() {
-        var cache = cacheManager.getCache(USERS);
+    public Long removeConnectedSession(String sessionId) {
+        var userId = getConnectedUserIdFromSession(sessionId);
+        if (userId == null) return null;
 
-        if (cache == null) return null;
+        var results = updateSession(sessionId, userId, false, operations -> {
+            operations.delete(sessionKey(sessionId));
+            operations.opsForZSet().remove(userSessionsKey(userId), sessionId);
+            operations.opsForZSet().removeRangeByScore(userSessionsKey(userId),
+                    Double.NEGATIVE_INFINITY, Instant.now().getEpochSecond());
+            operations.opsForZSet().zCard(userSessionsKey(userId));
+        });
 
-        var users = cache.get("users", Object.class);
+        // Only the last disconnect produces an offline transition; duplicates are ignored.
+        return !results.isEmpty() && Long.valueOf(0).equals(results.getLast()) ? userId : null;
+    }
 
-        if (users == null) return null;
+    @Override
+    public boolean isUserOnline(Long userId) {
+        // Scores are whole expiry seconds, so only scores strictly after now are active.
+        var remaining = redisTemplate.opsForZSet().count(userSessionsKey(userId),
+                Instant.now().getEpochSecond() + 1, Double.POSITIVE_INFINITY);
+        return remaining != null && remaining > 0;
+    }
 
-        refreshTTL(USERS, "users");
-
-        return objectMapper.convertValue(users, new TypeReference<>() {
+    private void recordSession(String sessionId, Long userId, boolean allowCreate) {
+        var ttl = Duration.ofMinutes(cacheExpireTtl);
+        updateSession(sessionId, userId, allowCreate, operations -> {
+            var now = Instant.now().getEpochSecond();
+            operations.opsForValue().set(sessionKey(sessionId), userId.toString(), ttl);
+            operations.opsForZSet().removeRangeByScore(userSessionsKey(userId), Double.NEGATIVE_INFINITY, now);
+            operations.opsForZSet().add(userSessionsKey(userId), sessionId, now + ttl.toSeconds());
+            operations.expire(userSessionsKey(userId), ttl);
         });
     }
 
-    @Override
-    public void putConnectedUsers(Set<Long> users) {
-        var cache = cacheManager.getCache(USERS);
+    private List<Object> updateSession(String sessionId, Long userId, boolean allowCreate,
+                                       Consumer<RedisOperations<String, String>> commands) {
+        for (var attempt = 0; attempt < TRANSACTION_RETRY_LIMIT; attempt++) {
+            var results = redisTemplate.execute(new SessionCallback<List<Object>>() {
+                @Override
+                @SuppressWarnings("unchecked")
+                public <K, V> List<Object> execute(@NonNull RedisOperations<K, V> redisOperations) {
+                    // StringRedisTemplate binds this callback's operations to one connection.
+                    var operations = (RedisOperations<String, String>) redisOperations;
+                    var transactionStarted = false;
+                    try {
+                        operations.watch(List.of(sessionKey(sessionId), userSessionsKey(userId)));
+                        var owner = operations.opsForValue().get(sessionKey(sessionId));
+                        if ((owner == null && !allowCreate) || (owner != null && !owner.equals(userId.toString()))) {
+                            operations.unwatch();
+                            return List.of();
+                        }
 
-        if (cache == null) return;
-
-        cache.put("users", users);
-
-        refreshTTL(USERS, "users");
+                        transactionStarted = true;
+                        operations.multi();
+                        commands.accept(operations);
+                        var committed = operations.exec();
+                        transactionStarted = false;
+                        // Spring Data maps an aborted WATCH transaction to an empty result list.
+                        return committed.isEmpty() ? null : committed;
+                    } catch (RuntimeException exception) {
+                        try {
+                            if (transactionStarted) operations.discard();
+                            else operations.unwatch();
+                        } catch (RuntimeException cleanupException) {
+                            exception.addSuppressed(cleanupException);
+                        }
+                        throw exception;
+                    }
+                }
+            });
+            if (results != null) return results;
+        }
+        throw new ConcurrencyFailureException("Could not update WebSocket presence after concurrent session changes.");
     }
 
+    private String sessionKey(String sessionId) {
+        return sessionsCache + "::{websocket-presence}:session:" + sessionId;
+    }
 
-    private void refreshTTL(String cacheName, String key) {
-        String redisKey = cacheName + "::" + key;
-        redisTemplate.expire(redisKey, CACHE_EXPIRE_TTL, TimeUnit.MINUTES);
+    private String userSessionsKey(Long userId) {
+        return usersCache + "::{websocket-presence}:user:" + userId;
     }
 }
