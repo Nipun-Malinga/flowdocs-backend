@@ -101,7 +101,7 @@ public class TrashService {
 
         PageRequest request = PageRequest.of(pageNumber, pageSize);
 
-        var trashList = branchRepository.findAllByTrashedIsTrueAndOwnerId(userId, request);
+        var trashList = branchRepository.findAllByTrashedIsTrueAndDocumentOwnerId(userId, request);
 
         var trashDtoList = trashList
                 .stream()
@@ -146,7 +146,7 @@ public class TrashService {
 
     public CountResponse getTrashedBranchesCount() {
         var userId = UserIdUtils.getUserIdFromContext();
-        return new CountResponse(branchRepository.countAllByTrashedIsTrueAndOwnerId(userId));
+        return new CountResponse(branchRepository.countAllByTrashedIsTrueAndDocumentOwnerId(userId));
     }
 
     private void handleDocumentAction(UUID documentId, ActionType action) {
