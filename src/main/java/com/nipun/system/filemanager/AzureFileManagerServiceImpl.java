@@ -6,6 +6,7 @@ import com.azure.storage.blob.BlobServiceClient;
 import com.azure.storage.blob.BlobServiceClientBuilder;
 import com.nipun.system.filemanager.exceptions.FileUploadFailedException;
 import com.nipun.system.filemanager.exceptions.InvalidFileTypeException;
+import com.nipun.system.shared.utils.UserIdUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -14,6 +15,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class AzureFileManagerServiceImpl implements FileManagerService {
@@ -32,9 +34,11 @@ public class AzureFileManagerServiceImpl implements FileManagerService {
 
     @Override
     public String uploadFileToCloud(MultipartFile file) {
-        if (file.getOriginalFilename() == null) return null;
-
         if (!ALLOWED_MIME_TYPES.contains(file.getContentType())) throw new InvalidFileTypeException();
+
+        var userId = UserIdUtils.getUserIdFromContext();
+        var extension = MediaType.IMAGE_PNG_VALUE.equals(file.getContentType()) ? ".png" : ".jpg";
+        var blobName = "users/" + userId + "/images/" + UUID.randomUUID() + extension;
 
         try {
             BlobServiceClient serviceClient = new BlobServiceClientBuilder()
@@ -44,9 +48,9 @@ public class AzureFileManagerServiceImpl implements FileManagerService {
 
             BlobContainerClient containerClient = serviceClient.getBlobContainerClient(BLOB_CONTAINER_NAME);
 
-            BlobClient blobClient = containerClient.getBlobClient(file.getOriginalFilename());
+            BlobClient blobClient = containerClient.getBlobClient(blobName);
 
-            blobClient.upload(file.getInputStream(), file.getSize(), true);
+            blobClient.upload(file.getInputStream(), file.getSize(), false);
 
             return blobClient.getBlobUrl();
 

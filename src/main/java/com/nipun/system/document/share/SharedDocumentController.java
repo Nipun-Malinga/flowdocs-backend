@@ -1,19 +1,23 @@
 package com.nipun.system.document.share;
 
+import com.nipun.system.document.base.dtos.DocumentResponse;
 import com.nipun.system.document.share.dtos.ShareDocumentRequest;
+import com.nipun.system.document.share.dtos.SharedDocumentFilter;
 import com.nipun.system.document.share.dtos.SharedDocumentResponse;
+import com.nipun.system.document.share.dtos.SharedDocumentsFilter;
 import com.nipun.system.shared.dtos.CountResponse;
-import com.nipun.system.shared.dtos.PaginatedData;
+import com.nipun.system.shared.dtos.PageResponse;
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.UUID;
 
 @AllArgsConstructor
@@ -41,28 +45,26 @@ public class SharedDocumentController {
 
     @RateLimiter(name = "globalLimiter")
     @GetMapping("/{documentId}/share/users")
-    @Operation(summary = "Get all shared users", description = "Get all shared users with the document")
-    public ResponseEntity<List<SharedDocumentResponse>> getAllSharedUsers(
+    @Operation(summary = "Get all shared users", description = "Get a page of shared users, optionally filtered by username, email, and permission")
+    public ResponseEntity<PageResponse<SharedDocumentResponse>> getAllSharedUsers(
             @PathVariable(name = "documentId")
             @Parameter(description = "The ID of the document", example = "bfb8777b-59bd-422b-8132-d1f64b09590d")
-            UUID documentId
+            UUID documentId,
+            @Valid @ModelAttribute SharedDocumentFilter filter,
+            @PageableDefault(size = 20, sort = "id") Pageable pageable
     ) {
-        var sharedUsers = sharedDocumentService.getAllSharedUsers(documentId);
+        var sharedUsers = sharedDocumentService.getAllSharedUsers(documentId, filter, pageable);
         return ResponseEntity.ok(sharedUsers);
     }
 
     @RateLimiter(name = "globalLimiter")
     @GetMapping("/share")
-    @Operation(summary = "Get all shared documents", description = "Get all shared documents with the user")
-    public ResponseEntity<PaginatedData> getAllSharedDocumentsWithUser(
-            @RequestParam(name = "page-number", defaultValue = "0")
-            @Parameter(description = "Required page number")
-            int pageNumber,
-            @RequestParam(name = "page-size", defaultValue = "20")
-            @Parameter(description = "Required page size")
-            int pageSize
+    @Operation(summary = "Get all shared documents", description = "Get a page of documents shared with the user, optionally filtered by title, status, and permission")
+    public ResponseEntity<PageResponse<DocumentResponse>> getAllSharedDocumentsWithUser(
+            @Valid @ModelAttribute SharedDocumentsFilter filter,
+            @PageableDefault(size = 20, sort = "id") Pageable pageable
     ) {
-        var paginatedDocuments = sharedDocumentService.getAllSharedDocumentsWithUser(pageNumber, pageSize);
+        var paginatedDocuments = sharedDocumentService.getAllSharedDocumentsWithUser(filter, pageable);
         return ResponseEntity.ok(paginatedDocuments);
     }
 

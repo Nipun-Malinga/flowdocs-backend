@@ -1,15 +1,18 @@
 package com.nipun.system.document.folder;
 
+import com.nipun.system.document.base.dtos.DocumentFilter;
 import com.nipun.system.document.base.dtos.DocumentResponse;
 import com.nipun.system.document.folder.dtos.FolderRequest;
 import com.nipun.system.document.folder.dtos.FolderResponse;
+import com.nipun.system.shared.dtos.PageResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.util.List;
 import java.util.UUID;
 
 @RequiredArgsConstructor
@@ -53,10 +56,12 @@ public class FolderController {
     }
 
     @GetMapping("/folders/{folderId}")
-    public ResponseEntity<List<DocumentResponse>> getAllDocumentsByFolder(
-            @PathVariable(name = "folderId") UUID folderPublicId
+    public ResponseEntity<PageResponse<DocumentResponse>> getAllDocumentsByFolder(
+            @PathVariable(name = "folderId") UUID folderPublicId,
+            @Valid @ModelAttribute DocumentFilter filter,
+            @PageableDefault(size = 20, sort = "id") Pageable pageable
     ) {
-        var documentDtoList = folderService.getAllDocumentList(folderPublicId);
+        var documentDtoList = folderService.getAllDocumentList(folderPublicId, filter, pageable);
         return ResponseEntity.ok(documentDtoList);
     }
 

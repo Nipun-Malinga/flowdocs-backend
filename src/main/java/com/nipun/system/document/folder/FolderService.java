@@ -2,18 +2,22 @@ package com.nipun.system.document.folder;
 
 import com.nipun.system.document.base.DocumentMapper;
 import com.nipun.system.document.base.DocumentRepository;
+import com.nipun.system.document.base.dtos.DocumentFilter;
 import com.nipun.system.document.base.dtos.DocumentResponse;
 import com.nipun.system.document.base.exceptions.DocumentNotFoundException;
+import com.nipun.system.document.base.specification.DocumentSpecification;
 import com.nipun.system.document.folder.dtos.FolderRequest;
 import com.nipun.system.document.folder.dtos.FolderResponse;
 import com.nipun.system.document.folder.exceptions.FolderNotFoundException;
+import com.nipun.system.shared.dtos.PageResponse;
 import com.nipun.system.shared.utils.UserIdUtils;
 import com.nipun.system.user.UserRepository;
 import lombok.AllArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.UUID;
 
 @AllArgsConstructor
@@ -24,6 +28,7 @@ public class FolderService {
     private final UserRepository userRepository;
     private final DocumentRepository documentRepository;
     private final DocumentMapper documentMapper;
+    private final DocumentSpecification documentSpecification;
 
     public FolderResponse createFolder(FolderRequest request) {
         var folder = folderMapper.toEntity(request);
@@ -62,12 +67,15 @@ public class FolderService {
         return folderMapper.toDto(folderRepository.save(folder));
     }
 
-    public List<DocumentResponse> getAllDocumentList(UUID documentId) {
+    @Transactional(readOnly = true)
+    public PageResponse<DocumentResponse> getAllDocumentList(
+            UUID folderPublicId, DocumentFilter filter, Pageable pageable
+    ) {
         var userId = UserIdUtils.getUserIdFromContext();
+        var specification = documentSpecification.buildFolderSpecification(userId, folderPublicId, filter);
+        var documents = documentRepository.findAll(specification, pageable);
 
-        var documents = documentRepository.findByFolderPublicIdAndOwnerId(documentId, userId);
-
-        return documents.stream().map(documentMapper::toDto).toList();
+        return PageResponse.from(documents.map(documentMapper::toDto));
     }
 
     public DocumentResponse addDocumentToFolder(UUID folderId, UUID documentId) {

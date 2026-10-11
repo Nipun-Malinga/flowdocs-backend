@@ -1,19 +1,27 @@
 package com.nipun.system.document.share;
 
+import com.nipun.system.document.base.Document;
 import com.nipun.system.document.base.DocumentMapper;
 import com.nipun.system.document.base.DocumentRepository;
+import com.nipun.system.document.base.dtos.DocumentResponse;
 import com.nipun.system.document.base.exceptions.DocumentNotFoundException;
 import com.nipun.system.document.permission.PermissionUtils;
 import com.nipun.system.document.permission.exceptions.UnauthorizedDocumentException;
 import com.nipun.system.document.share.dtos.ShareDocumentRequest;
+import com.nipun.system.document.share.dtos.SharedDocumentFilter;
 import com.nipun.system.document.share.dtos.SharedDocumentResponse;
+import com.nipun.system.document.share.dtos.SharedDocumentsFilter;
+import com.nipun.system.document.share.specification.SharedDocumentSpecification;
+import com.nipun.system.document.share.specification.SharedDocumentsSpecification;
 import com.nipun.system.shared.dtos.CountResponse;
+import com.nipun.system.shared.dtos.PageResponse;
 import com.nipun.system.shared.dtos.PaginatedData;
 import com.nipun.system.shared.utils.UserIdUtils;
 import com.nipun.system.user.UserRepository;
 import com.nipun.system.user.exceptions.UserNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +40,8 @@ public class SharedDocumentService {
     private final DocumentMapper documentMapper;
     private final SharedDocumentMapper sharedDocumentMapper;
     private final SharedDocumentFactory sharedDocumentFactory;
+    private final SharedDocumentSpecification sharedDocumentSpecification;
+    private final SharedDocumentsSpecification sharedDocumentsSpecification;
 
     @Transactional
     public SharedDocumentResponse shareDocument(UUID documentId, ShareDocumentRequest request) {
@@ -68,21 +78,49 @@ public class SharedDocumentService {
 
     @PreAuthorize("@documentReadAuthorization.checkDocumentAccess(#documentId)")
     public List<SharedDocumentResponse> getAllSharedUsers(UUID documentId) {
-        var userId = UserIdUtils.getUserIdFromContext();
-
-        var document = documentRepository.findByPublicId(documentId).orElseThrow(DocumentNotFoundException::new);
-
-        if (PermissionUtils.isUnauthorizedUser(userId, document))
-            throw new UnauthorizedDocumentException();
+        var document = findAccessibleDocument(documentId);
 
         return document.getSharedUsers().stream()
                 .map(sharedDocumentMapper::toSharedDocumentDto)
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    @PreAuthorize("@documentReadAuthorization.checkDocumentAccess(#documentId)")
+    public PageResponse<SharedDocumentResponse> getAllSharedUsers(
+            UUID documentId, SharedDocumentFilter filter, Pageable pageable
+    ) {
+        var document = findAccessibleDocument(documentId);
+        var specification = sharedDocumentSpecification.buildSpecification(document, filter);
+        var sharedUsers = sharedDocumentRepository.findAll(specification, pageable);
+
+        return PageResponse.from(sharedUsers.map(sharedDocumentMapper::toSharedDocumentDto));
+    }
+
+    private Document findAccessibleDocument(UUID documentId) {
+        var userId = UserIdUtils.getUserIdFromContext();
+        var document = documentRepository.findByPublicId(documentId).orElseThrow(DocumentNotFoundException::new);
+
+        if (PermissionUtils.isUnauthorizedUser(userId, document))
+            throw new UnauthorizedDocumentException();
+
+        return document;
+    }
+
     public CountResponse getSharedDocumentWithUserCount() {
         var userId = UserIdUtils.getUserIdFromContext();
         return new CountResponse(sharedDocumentRepository.countAllBySharedUserId(userId));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<DocumentResponse> getAllSharedDocumentsWithUser(
+            SharedDocumentsFilter filter, Pageable pageable
+    ) {
+        var userId = UserIdUtils.getUserIdFromContext();
+        var specification = sharedDocumentsSpecification.buildSpecification(userId, filter);
+        var documents = documentRepository.findAll(specification, pageable);
+
+        return PageResponse.from(documents.map(documentMapper::toDto));
     }
 
     public PaginatedData getAllSharedDocumentsWithUser(int pageNumber, int size) {

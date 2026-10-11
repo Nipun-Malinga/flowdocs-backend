@@ -9,14 +9,18 @@ import com.nipun.system.document.branch.exceptions.BranchNotFoundException;
 import com.nipun.system.document.permission.PermissionUtils;
 import com.nipun.system.document.trash.dtos.TrashBranchResponse;
 import com.nipun.system.document.trash.dtos.TrashDocumentResponse;
+import com.nipun.system.document.trash.dtos.TrashedBranchFilter;
+import com.nipun.system.document.trash.dtos.TrashedDocumentFilter;
 import com.nipun.system.document.trash.exceptions.TrashNotFoundException;
 import com.nipun.system.document.trash.exceptions.UnauthorizedBranchDeletionException;
+import com.nipun.system.document.trash.specification.TrashedBranchSpecification;
+import com.nipun.system.document.trash.specification.TrashedDocumentSpecification;
 import com.nipun.system.shared.dtos.CountResponse;
-import com.nipun.system.shared.dtos.PaginatedData;
+import com.nipun.system.shared.dtos.PageResponse;
 import com.nipun.system.shared.exceptions.UnauthorizedOperationException;
 import com.nipun.system.shared.utils.UserIdUtils;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +36,8 @@ public class TrashService {
     private final BranchRepository branchRepository;
     private final DocumentMapper documentMapper;
     private final BranchMapper branchMapper;
+    private final TrashedDocumentSpecification trashedDocumentSpecification;
+    private final TrashedBranchSpecification trashedBranchSpecification;
 
     @Transactional
     public void addDocumentToTrash(UUID documentId) {
@@ -71,52 +77,29 @@ public class TrashService {
     }
 
     @Transactional(readOnly = true)
-    public PaginatedData getAllTrashedDocuments(int pageNumber, int pageSize) {
+    public PageResponse<TrashDocumentResponse> getAllTrashedDocuments(
+            TrashedDocumentFilter filter, Pageable pageable
+    ) {
         var userId = UserIdUtils.getUserIdFromContext();
+        var specification = trashedDocumentSpecification.buildSpecification(userId, filter);
+        var trashList = documentRepository.findAll(specification, pageable);
 
-        PageRequest request = PageRequest.of(pageNumber, pageSize);
-
-        var trashList = documentRepository.findAllByTrashedIsTrueAndOwnerId(userId, request);
-
-        var trashDtoList = trashList
-                .stream()
-                .map(trash -> new TrashDocumentResponse(trash.getId(), documentMapper.toDto(trash), LocalDateTime.now()))
-                .toList();
-
-        return new PaginatedData(
-                trashDtoList,
-                pageNumber,
-                pageSize
-                ,
-                trashList.getTotalPages(),
-                trashList.getTotalElements(),
-                trashList.hasNext(),
-                trashList.hasPrevious()
-        );
+        return PageResponse.from(trashList.map(trash -> new TrashDocumentResponse(
+                trash.getId(), documentMapper.toDto(trash), LocalDateTime.now()
+        )));
     }
 
     @Transactional(readOnly = true)
-    public PaginatedData getAllTrashedBranches(int pageNumber, int pageSize) {
+    public PageResponse<TrashBranchResponse> getAllTrashedBranches(
+            TrashedBranchFilter filter, Pageable pageable
+    ) {
         var userId = UserIdUtils.getUserIdFromContext();
+        var specification = trashedBranchSpecification.buildSpecification(userId, filter);
+        var trashList = branchRepository.findAll(specification, pageable);
 
-        PageRequest request = PageRequest.of(pageNumber, pageSize);
-
-        var trashList = branchRepository.findAllByTrashedIsTrueAndDocumentOwnerId(userId, request);
-
-        var trashDtoList = trashList
-                .stream()
-                .map(trash -> new TrashBranchResponse(trash.getId(), branchMapper.toDto(trash), LocalDateTime.now()))
-                .toList();
-
-        return new PaginatedData(
-                trashDtoList,
-                pageNumber,
-                pageSize,
-                trashList.getTotalPages(),
-                trashList.getTotalElements(),
-                trashList.hasNext(),
-                trashList.hasPrevious()
-        );
+        return PageResponse.from(trashList.map(trash -> new TrashBranchResponse(
+                trash.getId(), branchMapper.toDto(trash), LocalDateTime.now()
+        )));
     }
 
     @Transactional

@@ -4,20 +4,24 @@ import com.nipun.system.document.Status;
 import com.nipun.system.document.base.DocumentRepository;
 import com.nipun.system.document.base.dtos.ContentResponse;
 import com.nipun.system.document.base.exceptions.DocumentNotFoundException;
+import com.nipun.system.document.branch.dtos.BranchFilter;
 import com.nipun.system.document.branch.dtos.BranchResponse;
 import com.nipun.system.document.branch.exceptions.BranchNotFoundException;
 import com.nipun.system.document.branch.exceptions.BranchTitleAlreadyExistsException;
+import com.nipun.system.document.branch.specification.BranchSpecification;
 import com.nipun.system.document.diff.DiffUtils;
 import com.nipun.system.document.diff.dtos.DiffResponse;
 import com.nipun.system.document.permission.PermissionUtils;
 import com.nipun.system.document.permission.exceptions.UnauthorizedDocumentException;
 import com.nipun.system.shared.dtos.CountResponse;
+import com.nipun.system.shared.dtos.PageResponse;
 import com.nipun.system.shared.dtos.PaginatedData;
 import com.nipun.system.shared.utils.UserIdUtils;
 import com.nipun.system.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +37,7 @@ public class BranchService {
     private final UserRepository userRepository;
     private final DocumentRepository documentRepository;
     private final BranchMapper branchMapper;
+    private final BranchSpecification branchSpecification;
     private final DiffUtils diffUtils;
 
     @Transactional
@@ -56,6 +61,20 @@ public class BranchService {
         var newBranch = BranchFactory.createNewBranch(document, branchName, baseBranch.getBranchContent(), user);
 
         return branchMapper.toDto(branchRepository.save(newBranch));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<BranchResponse> getAllBranches(UUID documentId, BranchFilter filter, Pageable pageable) {
+        var userId = UserIdUtils.getUserIdFromContext();
+        var document = documentRepository.findByPublicId(documentId).orElseThrow(DocumentNotFoundException::new);
+
+        if (PermissionUtils.isUnauthorizedUser(userId, document))
+            throw new UnauthorizedDocumentException();
+
+        var specification = branchSpecification.buildSpecification(document.getId(), filter);
+        var branches = branchRepository.findAll(specification, pageable);
+
+        return PageResponse.from(branches.map(branchMapper::toDto));
     }
 
     @Transactional(readOnly = true)

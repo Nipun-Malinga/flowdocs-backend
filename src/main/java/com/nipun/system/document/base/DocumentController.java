@@ -1,16 +1,19 @@
 package com.nipun.system.document.base;
 
 import com.nipun.system.document.base.dtos.CreateDocumentRequest;
+import com.nipun.system.document.base.dtos.DocumentFilter;
 import com.nipun.system.document.base.dtos.DocumentResponse;
 import com.nipun.system.document.base.dtos.UpdateDocumentRequest;
 import com.nipun.system.shared.dtos.CountResponse;
-import com.nipun.system.shared.dtos.PaginatedData;
+import com.nipun.system.shared.dtos.PageResponse;
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -54,16 +57,12 @@ public class DocumentController {
 
     @RateLimiter(name = "globalLimiter")
     @GetMapping
-    @Operation(summary = "Get all documents", description = "Get all user owned documents")
-    public ResponseEntity<PaginatedData> getAllDocuments(
-            @RequestParam(name = "page-number", defaultValue = "0")
-            @Parameter(description = "Required page number")
-            int pageNumber,
-            @RequestParam(name = "page-size", defaultValue = "20")
-            @Parameter(description = "Required page size")
-            int pageSize
+    @Operation(summary = "Get all documents", description = "Get a page of user owned documents, optionally filtered by title, status, and favorite")
+    public ResponseEntity<PageResponse<DocumentResponse>> getAllDocuments(
+            @Valid @ModelAttribute DocumentFilter filter,
+            @PageableDefault(size = 20, sort = "id") Pageable pageable
     ) {
-        var paginatedDocumentDtoList = documentService.getAllDocuments(pageNumber, pageSize);
+        var paginatedDocumentDtoList = documentService.getAllDocuments(filter, pageable);
         return ResponseEntity.ok(paginatedDocumentDtoList);
     }
 

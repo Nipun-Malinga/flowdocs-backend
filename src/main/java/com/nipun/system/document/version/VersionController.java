@@ -3,14 +3,17 @@ package com.nipun.system.document.version;
 import com.nipun.system.document.base.dtos.ContentResponse;
 import com.nipun.system.document.diff.dtos.DiffResponse;
 import com.nipun.system.document.version.dtos.CreateVersionRequest;
+import com.nipun.system.document.version.dtos.VersionFilter;
 import com.nipun.system.document.version.dtos.VersionResponse;
-import com.nipun.system.shared.dtos.PaginatedData;
+import com.nipun.system.shared.dtos.PageResponse;
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -43,20 +46,16 @@ public class VersionController {
 
     @RateLimiter(name = "default")
     @GetMapping("/{documentId}/versions")
-    @Operation(summary = "Get all document versions", description = "Get all document versions by document ID")
-    public ResponseEntity<PaginatedData> getAllDocumentVersions(
+    @Operation(summary = "Get all document versions", description = "Get a page of document versions, optionally filtered by title, status, and branch")
+    public ResponseEntity<PageResponse<VersionResponse>> getAllDocumentVersions(
             @PathVariable(name = "documentId")
             @Parameter(description = "The ID of the document", example = "bfb8777b-59bd-422b-8132-d1f64b09590d")
             UUID documentId,
-            @RequestParam(name = "page-number", defaultValue = "0")
-            @Parameter(description = "Required page number")
-            int pageNumber,
-            @RequestParam(name = "page-size", defaultValue = "20")
-            @Parameter(description = "Required page size")
-            int pageSize
+            @Valid @ModelAttribute VersionFilter filter,
+            @PageableDefault(size = 20, sort = "id") Pageable pageable
     ) {
         var paginatedVersions = versionService
-                .getAllDocumentVersions(documentId, pageNumber, pageSize);
+                .getAllDocumentVersions(documentId, filter, pageable);
         return ResponseEntity.ok(paginatedVersions);
     }
 

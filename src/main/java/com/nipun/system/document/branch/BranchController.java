@@ -2,17 +2,20 @@ package com.nipun.system.document.branch;
 
 import com.nipun.system.document.base.dtos.ContentResponse;
 import com.nipun.system.document.base.dtos.UpdateContentRequest;
+import com.nipun.system.document.branch.dtos.BranchFilter;
 import com.nipun.system.document.branch.dtos.BranchResponse;
 import com.nipun.system.document.branch.dtos.CreateBranchRequest;
 import com.nipun.system.document.diff.dtos.DiffResponse;
 import com.nipun.system.shared.dtos.CountResponse;
-import com.nipun.system.shared.dtos.PaginatedData;
+import com.nipun.system.shared.dtos.PageResponse;
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -74,19 +77,15 @@ public class BranchController {
 
     @RateLimiter(name = "globalLimiter")
     @GetMapping("/{documentId}/branches")
-    @Operation(summary = "Get all branches", description = "Get all document branches")
-    public ResponseEntity<PaginatedData> getAllBranches(
+    @Operation(summary = "Get all branches", description = "Get a page of document branches, optionally filtered by branch name and status")
+    public ResponseEntity<PageResponse<BranchResponse>> getAllBranches(
             @PathVariable(name = "documentId")
             @Parameter(description = "The ID of the document", example = "bfb8777b-59bd-422b-8132-d1f64b09590d")
             UUID documentId,
-            @RequestParam(name = "page-number", defaultValue = "0")
-            @Parameter(description = "Required page number")
-            int pageNumber,
-            @RequestParam(name = "page-size", defaultValue = "20")
-            @Parameter(description = "Required page size")
-            int pageSize
+            @Valid @ModelAttribute BranchFilter filter,
+            @PageableDefault(size = 20, sort = "id") Pageable pageable
     ) {
-        var paginatedBranches = branchService.getAllBranches(documentId, pageNumber, pageSize);
+        var paginatedBranches = branchService.getAllBranches(documentId, filter, pageable);
         return ResponseEntity.ok(paginatedBranches);
     }
 

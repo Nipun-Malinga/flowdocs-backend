@@ -10,8 +10,11 @@ import com.nipun.system.document.diff.DiffUtils;
 import com.nipun.system.document.diff.dtos.DiffResponse;
 import com.nipun.system.document.permission.PermissionUtils;
 import com.nipun.system.document.permission.exceptions.UnauthorizedDocumentException;
+import com.nipun.system.document.version.dtos.VersionFilter;
 import com.nipun.system.document.version.dtos.VersionResponse;
 import com.nipun.system.document.version.exceptions.VersionNotFoundException;
+import com.nipun.system.document.version.specification.VersionSpecification;
+import com.nipun.system.shared.dtos.PageResponse;
 import com.nipun.system.shared.dtos.PaginatedData;
 import com.nipun.system.shared.utils.UserIdUtils;
 import com.nipun.system.user.UserRepository;
@@ -19,6 +22,7 @@ import lombok.AllArgsConstructor;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +38,7 @@ public class VersionService {
     private final VersionRepository versionRepository;
 
     private final VersionMapper versionMapper;
+    private final VersionSpecification versionSpecification;
 
     private final DiffUtils diffUtils;
 
@@ -70,6 +75,21 @@ public class VersionService {
         version = versionRepository.save(version);
 
         return versionMapper.toDto(version);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<VersionResponse> getAllDocumentVersions(
+            UUID documentId, VersionFilter filter, Pageable pageable
+    ) {
+        var userId = UserIdUtils.getUserIdFromContext();
+        var document = documentRepository.findByPublicId(documentId).orElseThrow(DocumentNotFoundException::new);
+        var specification = versionSpecification.buildSpecification(document.getId(), filter);
+
+        if (PermissionUtils.isUnauthorizedUser(userId, document))
+            specification = specification.and(VersionSpecification.hasStatus(Status.PUBLIC));
+
+        var versions = versionRepository.findAll(specification, pageable);
+        return PageResponse.from(versions.map(versionMapper::toDto));
     }
 
     @Transactional(readOnly = true)

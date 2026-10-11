@@ -1,16 +1,18 @@
 package com.nipun.system.document.template;
 
+import com.nipun.system.document.template.dtos.TemplateFilter;
 import com.nipun.system.document.template.dtos.TemplateRequest;
 import com.nipun.system.document.template.dtos.TemplateResponse;
+import com.nipun.system.shared.dtos.PageResponse;
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
-
-import java.util.List;
 
 @RequiredArgsConstructor
 @RestController
@@ -37,8 +39,11 @@ public class TemplateController {
 
     @RateLimiter(name = "globalLimiter")
     @GetMapping
-    public ResponseEntity<List<TemplateResponse>> getAllTemplates() {
-        return ResponseEntity.ok(templateService.getAllTemplates());
+    public ResponseEntity<PageResponse<TemplateResponse>> getAllTemplates(
+            @Valid @ModelAttribute TemplateFilter filter,
+            @PageableDefault(size = 20, sort = "id") Pageable pageable
+    ) {
+        return ResponseEntity.ok(templateService.getAllTemplates(filter, pageable));
     }
 
     @RateLimiter(name = "globalLimiter")

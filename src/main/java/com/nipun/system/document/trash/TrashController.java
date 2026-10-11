@@ -1,12 +1,19 @@
 package com.nipun.system.document.trash;
 
+import com.nipun.system.document.trash.dtos.TrashBranchResponse;
+import com.nipun.system.document.trash.dtos.TrashDocumentResponse;
+import com.nipun.system.document.trash.dtos.TrashedBranchFilter;
+import com.nipun.system.document.trash.dtos.TrashedDocumentFilter;
 import com.nipun.system.shared.dtos.CountResponse;
-import com.nipun.system.shared.dtos.PaginatedData;
+import com.nipun.system.shared.dtos.PageResponse;
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -49,30 +56,22 @@ public class TrashController {
 
     @RateLimiter(name = "globalLimiter")
     @GetMapping
-    @Operation(summary = "All trashed documents", description = "Get all user trashed documents")
-    public ResponseEntity<PaginatedData> getAllTrashedDocuments(
-            @RequestParam(name = "page-number", defaultValue = "0")
-            @Parameter(description = "Required page number")
-            int pageNumber,
-            @RequestParam(name = "page-size", defaultValue = "20")
-            @Parameter(description = "Required page size")
-            int pageSize
+    @Operation(summary = "All trashed documents", description = "Get a page of user trashed documents, optionally filtered by title and status")
+    public ResponseEntity<PageResponse<TrashDocumentResponse>> getAllTrashedDocuments(
+            @Valid @ModelAttribute TrashedDocumentFilter filter,
+            @PageableDefault(size = 20, sort = "id") Pageable pageable
     ) {
-        return ResponseEntity.ok(trashService.getAllTrashedDocuments(pageNumber, pageSize));
+        return ResponseEntity.ok(trashService.getAllTrashedDocuments(filter, pageable));
     }
 
     @RateLimiter(name = "globalLimiter")
     @GetMapping("/branches")
-    @Operation(summary = "All trashed branches", description = "Get all user trashed branches")
-    public ResponseEntity<PaginatedData> getAllTrashedBranches(
-            @RequestParam(name = "page-number", defaultValue = "0")
-            @Parameter(description = "Required page number")
-            int pageNumber,
-            @RequestParam(name = "page-size", defaultValue = "20")
-            @Parameter(description = "Required page size")
-            int pageSize
+    @Operation(summary = "All trashed branches", description = "Get a page of user trashed branches, optionally filtered by branch name, status, and document")
+    public ResponseEntity<PageResponse<TrashBranchResponse>> getAllTrashedBranches(
+            @Valid @ModelAttribute TrashedBranchFilter filter,
+            @PageableDefault(size = 20, sort = "id") Pageable pageable
     ) {
-        return ResponseEntity.ok(trashService.getAllTrashedBranches(pageNumber, pageSize));
+        return ResponseEntity.ok(trashService.getAllTrashedBranches(filter, pageable));
     }
 
     @RateLimiter(name = "globalLimiter")
