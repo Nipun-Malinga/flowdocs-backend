@@ -11,6 +11,7 @@ import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -65,7 +66,7 @@ public class BranchController {
             @PathVariable(name = "branchId")
             @Parameter(description = "Document branch ID", example = "8d5177f7-bc39-42b0-84bc-3a945be383c4")
             UUID branchId,
-            @RequestBody UpdateContentRequest request
+            @RequestBody @Valid UpdateContentRequest request
     ) {
         var content = branchService.updateBranchContent(documentId, branchId, request.getContent());
         return ResponseEntity.ok(new ContentResponse(content.getContent()));
