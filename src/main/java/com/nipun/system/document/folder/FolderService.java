@@ -41,9 +41,11 @@ public class FolderService {
     public FolderResponse createSubFolder(UUID parentFolderPublicId, FolderRequest request) {
         var userId = UserIdUtils.getUserIdFromContext();
 
-        var parentFolder = folderRepository.findByOwnerIdAndParentFolderPublicId(userId, parentFolderPublicId).orElseThrow(FolderNotFoundException::new);
+        var parentFolder = folderRepository.findByPublicIdAndOwnerId(parentFolderPublicId, userId).orElseThrow(FolderNotFoundException::new);
 
         var folder = folderMapper.toEntity(request);
+        folder.setPublicId(UUID.randomUUID());
+        folder.setOwner(parentFolder.getOwner());
         parentFolder.addSubFolder(folder);
         folder.setCreatedAt(LocalDateTime.now());
 
@@ -53,7 +55,7 @@ public class FolderService {
     public FolderResponse updateFolder(UUID folderPublicId, FolderRequest request) {
         var userId = UserIdUtils.getUserIdFromContext();
 
-        var folder = folderRepository.findByOwnerIdAndParentFolderPublicId(userId, folderPublicId).orElseThrow(FolderNotFoundException::new);
+        var folder = folderRepository.findByPublicIdAndOwnerId(folderPublicId, userId).orElseThrow(FolderNotFoundException::new);
 
         folder.setName(request.getName());
 
