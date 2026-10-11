@@ -11,7 +11,7 @@ public interface DocumentMapper {
     @Mapping(target = "ownerId", source = "owner.id")
     @Mapping(target = "status", source = "status")
     @Mapping(target = "shared", expression = "java(document.isSharedDocument())")
-    @Mapping(target = "branchCount", expression = "java(document.getBranches().size())")
+    @Mapping(target = "branchCount", source = "activeBranchCount")
     @Mapping(target = "trashed", source = "trashed")
     DocumentResponse toDto(Document document);
 }

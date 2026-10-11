@@ -4,6 +4,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -18,9 +20,11 @@ public interface BranchRepository extends JpaRepository<Branch, Long> {
     Boolean existsByBranchNameAndDocumentId(String branchName, Long documentId);
 
     @EntityGraph(attributePaths = {"document"})
-    Page<Branch> findAllByDocumentId(Long documentId, Pageable pageable);
+    @Query("select b from Branch b where b.document.id = :documentId and b.trashed = false and b.document.trashed = false")
+    Page<Branch> findAllByDocumentId(@Param("documentId") Long documentId, Pageable pageable);
 
-    int countAllByDocumentId(Long documentId);
+    @Query("select count(b) from Branch b where b.document.id = :documentId and b.trashed = false and b.document.trashed = false")
+    int countAllByDocumentId(@Param("documentId") Long documentId);
 
     Page<Branch> findAllByTrashedIsTrueAndDocumentOwnerId(Long documentOwnerId, Pageable pageable);
 

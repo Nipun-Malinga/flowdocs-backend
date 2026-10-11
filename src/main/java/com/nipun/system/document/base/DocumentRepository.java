@@ -13,14 +13,15 @@ import java.util.UUID;
 
 public interface DocumentRepository extends JpaRepository<Document, Long> {
     @EntityGraph(attributePaths = {"owner", "sharedDocuments"})
-    Page<Document> findAllByOwnerId(Long ownerId, Pageable pageable);
+    @Query("select d from Document d where d.owner.id = :ownerId and d.trashed = false")
+    Page<Document> findAllByOwnerId(@Param("ownerId") Long ownerId, Pageable pageable);
 
     @EntityGraph(attributePaths = {"owner", "sharedDocuments"})
     Optional<Document> findByPublicIdAndOwnerId(UUID publicId, Long ownerId);
 
     @EntityGraph(attributePaths = {"sharedDocuments"})
-    @Query("select d from Document d join SharedDocument s on d.id = s.document.id where s.sharedUser.id = :userId")
-    Page<Document> findAllSharedDocumentsWithUser(@Param("userId") Long ownerId, Pageable pageable);
+    @Query("select d from Document d join SharedDocument s on d.id = s.document.id where s.sharedUser.id = :userId and d.trashed = false")
+    Page<Document> findAllSharedDocumentsWithUser(@Param("userId") Long userId, Pageable pageable);
 
     @EntityGraph(attributePaths = {"sharedDocuments"})
     Optional<Document> findByPublicId(UUID publicId);
@@ -34,5 +35,6 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
 
     int countAllByTrashedIsTrueAndOwnerId(Long ownerId);
 
-    List<Document> findByFolderPublicIdAndOwnerId(UUID publicId, Long ownerId);
+    @Query("select d from Document d where d.folder.publicId = :publicId and d.owner.id = :ownerId and d.trashed = false")
+    List<Document> findByFolderPublicIdAndOwnerId(@Param("publicId") UUID publicId, @Param("ownerId") Long ownerId);
 }

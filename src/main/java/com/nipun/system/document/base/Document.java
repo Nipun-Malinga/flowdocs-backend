@@ -101,6 +101,14 @@ public class Document {
         branches.add(branch);
     }
 
+    public int getActiveBranchCount() {
+        if (trashed) return 0;
+
+        return (int) branches.stream()
+                .filter(branch -> !branch.isTrashed())
+                .count();
+    }
+
     public Branch getBranch(UUID branchId) {
         return getBranches().stream()
                 .filter(branch -> branch.getPublicId().equals(branchId))
