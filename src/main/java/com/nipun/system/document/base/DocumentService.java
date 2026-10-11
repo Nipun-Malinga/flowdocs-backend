@@ -13,9 +13,8 @@ import com.nipun.system.shared.dtos.PaginatedData;
 import com.nipun.system.shared.utils.UserIdUtils;
 import com.nipun.system.user.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CachePut;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,7 +48,7 @@ public class DocumentService {
         return documentMapper.toDto(document);
     }
 
-    @Cacheable(value = "documents", key = "{#documentId}")
+    @PreAuthorize("@documentReadAuthorization.checkDocumentAccess(#documentId)")
     @Transactional(readOnly = true)
     public DocumentResponse getDocument(UUID documentId) {
 
@@ -94,7 +93,6 @@ public class DocumentService {
         );
     }
 
-    @CachePut(value = "documents", key = "{#documentId}")
     @Transactional
     public DocumentResponse updateDocument(UUID documentId, UpdateDocumentRequest request) {
 

@@ -13,10 +13,8 @@ import com.nipun.system.shared.utils.UserIdUtils;
 import com.nipun.system.user.UserRepository;
 import com.nipun.system.user.exceptions.UserNotFoundException;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,10 +32,6 @@ public class SharedDocumentService {
     private final SharedDocumentMapper sharedDocumentMapper;
     private final SharedDocumentFactory sharedDocumentFactory;
 
-    @Caching(evict = {
-            @CacheEvict(value = "documents", key = "{#documentId}"),
-            @CacheEvict(value = "sharedUsers", key = "{#documentId}")
-    })
     @Transactional
     public SharedDocumentResponse shareDocument(UUID documentId, ShareDocumentRequest request) {
         var userId = UserIdUtils.getUserIdFromContext();
@@ -68,7 +62,7 @@ public class SharedDocumentService {
         return sharedDocumentMapper.toSharedDocumentDto(sharedDocument);
     }
 
-    @Cacheable(value = "sharedUsers", key = "{#documentId}")
+    @PreAuthorize("@documentReadAuthorization.checkDocumentAccess(#documentId)")
     public List<SharedDocumentResponse> getAllSharedUsers(UUID documentId) {
         var userId = UserIdUtils.getUserIdFromContext();
 
@@ -111,7 +105,6 @@ public class SharedDocumentService {
         );
     }
 
-    @CacheEvict(value = "sharedUsers", key = "{#documentId}")
     public void removeDocumentAccess(UUID documentId) {
         var userId = UserIdUtils.getUserIdFromContext();
 
@@ -122,7 +115,6 @@ public class SharedDocumentService {
         sharedDocumentRepository.delete(sharedDocument);
     }
 
-    @CacheEvict(value = "sharedUsers", key = "{#documentId}")
     public void removeDocumentAccess(UUID documentId, Long sharedUserId) {
         var userId = UserIdUtils.getUserIdFromContext();
 

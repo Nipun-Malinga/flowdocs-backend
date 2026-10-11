@@ -16,7 +16,6 @@ import com.nipun.system.shared.dtos.PaginatedData;
 import com.nipun.system.shared.exceptions.UnauthorizedOperationException;
 import com.nipun.system.shared.utils.UserIdUtils;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -34,7 +33,6 @@ public class TrashService {
     private final DocumentMapper documentMapper;
     private final BranchMapper branchMapper;
 
-    @CacheEvict(value = "documents", key = "{#documentId}")
     @Transactional
     public void addDocumentToTrash(UUID documentId) {
         var userId = UserIdUtils.getUserIdFromContext();
@@ -52,7 +50,6 @@ public class TrashService {
         documentRepository.save(document);
     }
 
-    @CacheEvict(value = "document_branch_contents", key = "{#documentId, #branchId}")
     @Transactional
     public void addBranchToTrash(UUID documentId, UUID branchId) {
         var userId = UserIdUtils.getUserIdFromContext();
@@ -122,25 +119,21 @@ public class TrashService {
         );
     }
 
-    @CacheEvict(value = "documents", key = "{#documentId}")
     @Transactional
     public void restoreDocument(UUID documentId) {
         handleDocumentAction(documentId, ActionType.RESTORE);
     }
 
-    @CacheEvict(value = "document_branch_contents", key = "{#documentId, #branchId}")
     @Transactional
     public void restoreBranch(UUID documentId, UUID branchId) {
         handleBranchAction(documentId, branchId, ActionType.RESTORE);
     }
 
-    @CacheEvict(value = "documents", key = "{#documentId}")
     @Transactional
     public void deleteDocument(UUID documentId) {
         handleDocumentAction(documentId, ActionType.DELETE);
     }
 
-    @CacheEvict(value = "document_branch_contents", key = "{#documentId, #branchId}")
     @Transactional
     public void deleteBranch(UUID documentId, UUID branchId) {
         handleBranchAction(documentId, branchId, ActionType.DELETE);

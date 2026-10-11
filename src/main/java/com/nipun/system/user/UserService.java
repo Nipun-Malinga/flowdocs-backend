@@ -6,7 +6,6 @@ import com.nipun.system.user.exceptions.EmailAlreadyRegisteredException;
 import com.nipun.system.user.exceptions.UserNotFoundException;
 import com.nipun.system.user.exceptions.UsernameAlreadyExistsException;
 import lombok.AllArgsConstructor;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -51,7 +50,6 @@ public class UserService {
         return user;
     }
 
-    @Cacheable(value = "users", key = "#userEmail")
     public UserResponse findUser(String userEmail) {
         if (userEmail == null)
             throw new IllegalArgumentException("User email cannot be null");

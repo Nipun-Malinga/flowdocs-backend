@@ -16,10 +16,10 @@ import com.nipun.system.shared.dtos.PaginatedData;
 import com.nipun.system.shared.utils.UserIdUtils;
 import com.nipun.system.user.UserRepository;
 import lombok.AllArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -98,6 +98,7 @@ public class VersionService {
         );
     }
 
+    @PreAuthorize("@documentReadAuthorization.checkVersionAccess(#documentId, #versionId)")
     @Cacheable(value = "document_version_contents", key = "{#documentId, #versionId}")
     @Transactional(readOnly = true)
     public ContentResponse getVersionContent(UUID documentId, UUID versionId) {
@@ -120,7 +121,6 @@ public class VersionService {
         return new ContentResponse(version.getVersionContent());
     }
 
-    @CacheEvict(value = "document_version_contents", key = "{#documentId, #versionId}")
     @Transactional
     public void mergeVersionToBranch(UUID documentId, UUID branchId, UUID versionId) {
         var userId = UserIdUtils.getUserIdFromContext();
@@ -144,6 +144,7 @@ public class VersionService {
         branchRepository.save(branch);
     }
 
+    @PreAuthorize("@documentReadAuthorization.checkVersionDiffAccess(#documentId, #base, #compare)")
     @Cacheable(value = "document_version_diffs", key = "{#documentId, #base, #compare}")
     @Transactional(readOnly = true)
     public DiffResponse getVersionDiffs(UUID documentId, UUID base, UUID compare) {

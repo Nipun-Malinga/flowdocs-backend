@@ -17,10 +17,8 @@ import com.nipun.system.shared.utils.UserIdUtils;
 import com.nipun.system.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.CachePut;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -101,7 +99,7 @@ public class BranchService {
         return new CountResponse(branchRepository.countAllByDocumentId(document.getId()));
     }
 
-    @Cacheable(value = "document_branch_contents", key = "{#documentId, #branchId}")
+    @PreAuthorize("@documentReadAuthorization.checkDocumentAccess(#documentId)")
     @Transactional(readOnly = true)
     public ContentResponse getBranchContent(UUID documentId, UUID branchId) {
         var userId = UserIdUtils.getUserIdFromContext();
@@ -121,7 +119,6 @@ public class BranchService {
         return new ContentResponse(branch.getBranchContent());
     }
 
-    @CachePut(value = "document_branch_contents", key = "{#documentId, #branchId}")
     @Transactional
     public ContentResponse updateBranchContent(UUID documentId, UUID branchId, String content) {
         var userId = UserIdUtils.getUserIdFromContext();
@@ -143,7 +140,7 @@ public class BranchService {
         return new ContentResponse(branch.getBranchContent());
     }
 
-    @Cacheable(value = "document_branch_diffs", key = "{#documentId, #base, #compare}")
+    @PreAuthorize("@documentReadAuthorization.checkBranchDiffAccess(#documentId, #base, #compare)")
     @Transactional(readOnly = true)
     public DiffResponse getBranchDiffs(UUID documentId, UUID base, UUID compare) {
         var document = documentRepository
@@ -169,7 +166,6 @@ public class BranchService {
         return diffUtils.buildDiffResponse(baseBranch.getBranchContent(), compareBranch.getBranchContent());
     }
 
-    @CacheEvict(value = "document_branch_contents", key = "{#documentId, #branchId}")
     @Transactional
     public void mergeBranches(UUID documentId, UUID branchId, UUID mergeBranchId) {
         var userId = UserIdUtils.getUserIdFromContext();
