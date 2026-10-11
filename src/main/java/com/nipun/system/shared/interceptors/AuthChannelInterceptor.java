@@ -8,10 +8,12 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
+import org.springframework.messaging.simp.SimpMessageType;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageBuilder;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -32,7 +34,15 @@ public class AuthChannelInterceptor implements ChannelInterceptor {
     public Message<?> preSend(@NotNull Message<?> message, @NotNull MessageChannel channel) {
         StompHeaderAccessor accessor = StompHeaderAccessor.wrap(message);
 
-        if (StompCommand.CONNECT.equals(accessor.getCommand())) {
+        // Client publications must go through application handlers, never directly to the broker.
+        if (SimpMessageType.MESSAGE.equals(accessor.getMessageType())) {
+            var destination = accessor.getDestination();
+            if (destination == null || !destination.startsWith("/app/")) {
+                throw new AccessDeniedException("Clients may only publish to application destinations.");
+            }
+        }
+
+        if (StompCommand.CONNECT.equals(accessor.getCommand()) || StompCommand.STOMP.equals(accessor.getCommand())) {
             var authHeader = accessor.getFirstNativeHeader("Authorization");
             if (authHeader == null) {
                 throw new JwtTokenNotFoundException();
@@ -64,6 +74,10 @@ public class AuthChannelInterceptor implements ChannelInterceptor {
                     (String) message.getHeaders().get("simpSessionId"), accessor.getUser());
 
             return MessageBuilder.createMessage(message.getPayload(), accessor.getMessageHeaders());
+        }
+
+        if (accessor.getSessionId() != null) {
+            userWebsocketService.refreshConnectedSession(accessor.getSessionId());
         }
 
         if (accessor.getUser() == null) {
