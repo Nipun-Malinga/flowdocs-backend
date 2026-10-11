@@ -164,7 +164,12 @@ public class TrashService {
                 document.setTrashed(false);
                 documentRepository.save(document);
             }
-            case DELETE -> documentRepository.delete(document);
+            case DELETE -> {
+                if (!document.isTrashed())
+                    throw new TrashNotFoundException("Document is not in trash");
+
+                documentRepository.delete(document);
+            }
         }
     }
 
