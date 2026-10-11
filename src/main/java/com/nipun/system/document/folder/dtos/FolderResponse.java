@@ -5,13 +5,14 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Data
 @AllArgsConstructor
 public class FolderResponse {
-    private Long id;
+    private UUID id;
 
-    private Long parentFolderId;
+    private UUID parentFolderId;
 
     private String name;
 

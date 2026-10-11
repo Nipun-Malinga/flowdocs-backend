@@ -24,7 +24,7 @@ public class FolderController {
             UriComponentsBuilder uriBuilder
     ) {
         var folderResponse = folderService.createFolder(request);
-        var uri = uriBuilder.path("/documents/folders/{folderId}")
+        var uri = uriBuilder.path("/api/documents/folders/{folderId}")
                 .buildAndExpand(folderResponse.getId())
                 .toUri();
         return ResponseEntity.created(uri).body(folderResponse);
@@ -37,7 +37,9 @@ public class FolderController {
             UriComponentsBuilder uriBuilder
     ) {
         var folderResponse = folderService.createSubFolder(parentFolderPublicId, request);
-        var uri = uriBuilder.path("/documents/folders/${folderId}").buildAndExpand().toUri();
+        var uri = uriBuilder.path("/api/documents/folders/{folderId}")
+                .buildAndExpand(folderResponse.getId())
+                .toUri();
         return ResponseEntity.created(uri).body(folderResponse);
     }
 

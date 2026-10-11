@@ -9,6 +9,7 @@ import org.mapstruct.Mapping;
 public interface FolderMapper {
     Folder toEntity(FolderRequest request);
 
-    @Mapping(target = "parentFolderId", source = "parentFolder.id")
+    @Mapping(target = "id", source = "publicId")
+    @Mapping(target = "parentFolderId", source = "parentFolder.publicId")
     FolderResponse toDto(Folder folder);
 }
