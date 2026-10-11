@@ -34,7 +34,7 @@ public class DocumentController {
     ) {
         var document = documentService.createDocument(request);
 
-        var uri = uriBuilder.path("/documents/{documentId}")
+        var uri = uriBuilder.path("/api/documents/{documentId}")
                 .buildAndExpand(document.getId()).toUri();
 
         return ResponseEntity.created(uri).body(document);

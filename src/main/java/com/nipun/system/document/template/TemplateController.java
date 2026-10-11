@@ -29,7 +29,7 @@ public class TemplateController {
         var template = templateService.createTemplate(request);
 
         var uri = uriBuilder
-                .path("/documents/templates/{templateId}")
+                .path("/api/documents/templates/{templateId}")
                 .buildAndExpand(template.getId())
                 .toUri();
         return ResponseEntity.created(uri).body(template);
