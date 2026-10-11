@@ -21,7 +21,7 @@ public class DocumentSpecification {
 
     public static Specification<Document> hasTitle(String title) {
         return (root, query, cb) -> title == null || title.isBlank()
-                ? null : cb.equal(root.get("title"), title);
+                ? null : cb.like(root.get("title"), "%" + title.toLowerCase() + "%");
     }
 
     public static Specification<Document> hasStatus(Status status) {
