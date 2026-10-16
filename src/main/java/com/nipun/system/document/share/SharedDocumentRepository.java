@@ -21,6 +21,6 @@ public interface SharedDocumentRepository extends JpaRepository<SharedDocument, 
 
     Optional<SharedDocument> findByDocumentPublicIdAndSharedUserId(UUID documentId, Long userId);
 
-    @Query("select count(s) from SharedDocument s where s.sharedUser.id = :userId and s.document.trashed = false")
+    @Query("select count(s) from SharedDocument s where s.sharedUser.id = :userId and s.document.trashedAt is null")
     int countAllBySharedUserId(@Param("userId") Long userId);
 }

@@ -7,7 +7,7 @@ CREATE TABLE documents
     created_at DATETIME                                   DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME                                   DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     status     ENUM ('PUBLIC', 'PRIVATE')        NOT NULL DEFAULT 'PUBLIC',
-    trashed    BOOLEAN                           NOT NULL DEFAULT FALSE,
+    trashed_at DATETIME(6)                        NULL DEFAULT NULL,
     favorite   BOOLEAN                           NOT NULL DEFAULT FALSE,
     folder_id  BIGINT,
     CONSTRAINT fk_document_owner_id

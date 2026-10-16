@@ -67,8 +67,8 @@ public class Document {
     )
     private Set<Branch> branches = new HashSet<>();
 
-    @Column(name = "trashed")
-    private boolean trashed;
+    @Column(name = "trashed_at")
+    private LocalDateTime trashedAt;
 
     @Column(name = "favorite")
     private boolean favorite;
@@ -76,6 +76,20 @@ public class Document {
     @ManyToOne
     @JoinColumn(name = "folder_id")
     private Folder folder;
+
+    public boolean isTrashed() {
+        return trashedAt != null;
+    }
+
+    public void trash() {
+        if (!isTrashed()) {
+            trashedAt = LocalDateTime.now();
+        }
+    }
+
+    public void restore() {
+        trashedAt = null;
+    }
 
     public UUID getMainBranchId() {
         return branches.stream()
@@ -106,7 +120,7 @@ public class Document {
     }
 
     public int getActiveBranchCount() {
-        if (trashed) return 0;
+        if (isTrashed()) return 0;
 
         return (int) branches.stream()
                 .filter(branch -> !branch.isTrashed())

@@ -17,7 +17,6 @@ public class DocumentFactory {
                 .owner(user)
                 .title(title)
                 .status(status)
-                .trashed(false)
                 .favorite(false)
                 .build();
 
@@ -32,7 +31,6 @@ public class DocumentFactory {
                 .content(content)
                 .owner(user)
                 .status(Status.PUBLIC)
-                .trashed(false)
                 .build();
 
         document.addBranch(branch);

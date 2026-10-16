@@ -75,8 +75,22 @@ public class Branch {
     )
     private Set<Version> versions = new HashSet<>();
 
-    @Column(name = "trashed")
-    private boolean trashed;
+    @Column(name = "trashed_at")
+    private LocalDateTime trashedAt;
+
+    public boolean isTrashed() {
+        return trashedAt != null;
+    }
+
+    public void trash() {
+        if (!isTrashed()) {
+            trashedAt = LocalDateTime.now();
+        }
+    }
+
+    public void restore() {
+        trashedAt = null;
+    }
 
     public String getBranchContent() {
         return this.content.getContent();

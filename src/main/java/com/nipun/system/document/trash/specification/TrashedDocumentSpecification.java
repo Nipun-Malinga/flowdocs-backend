@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 public class TrashedDocumentSpecification {
 
     public static Specification<Document> isTrashed() {
-        return (root, query, cb) -> cb.isTrue(root.get("trashed"));
+        return (root, query, cb) -> cb.isNotNull(root.get("trashedAt"));
     }
 
     public static Specification<Document> hasOwnerId(Long ownerId) {

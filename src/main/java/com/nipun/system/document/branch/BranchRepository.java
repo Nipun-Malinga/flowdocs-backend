@@ -21,13 +21,13 @@ public interface BranchRepository extends JpaRepository<Branch, Long>, JpaSpecif
     Boolean existsByBranchNameAndDocumentId(String branchName, Long documentId);
 
     @EntityGraph(attributePaths = {"document"})
-    @Query("select b from Branch b where b.document.id = :documentId and b.trashed = false and b.document.trashed = false")
+    @Query("select b from Branch b where b.document.id = :documentId and b.trashedAt is null and b.document.trashedAt is null")
     Page<Branch> findAllByDocumentId(@Param("documentId") Long documentId, Pageable pageable);
 
-    @Query("select count(b) from Branch b where b.document.id = :documentId and b.trashed = false and b.document.trashed = false")
+    @Query("select count(b) from Branch b where b.document.id = :documentId and b.trashedAt is null and b.document.trashedAt is null")
     int countAllByDocumentId(@Param("documentId") Long documentId);
 
-    Page<Branch> findAllByTrashedIsTrueAndDocumentOwnerId(Long documentOwnerId, Pageable pageable);
+    Page<Branch> findAllByTrashedAtIsNotNullAndDocumentOwnerId(Long documentOwnerId, Pageable pageable);
 
-    int countAllByTrashedIsTrueAndDocumentOwnerId(Long documentOwnerId);
+    int countAllByTrashedAtIsNotNullAndDocumentOwnerId(Long documentOwnerId);
 }

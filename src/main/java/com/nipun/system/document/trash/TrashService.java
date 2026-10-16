@@ -26,7 +26,6 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Slf4j
@@ -58,7 +57,7 @@ public class TrashService {
             throw new AccessDeniedException("Only the document owner can move this document to trash");
         }
 
-        document.setTrashed(true);
+        document.trash();
 
         documentRepository.save(document);
         log.info("Document moved to trash: documentId={}, userId={}", documentId, userId);
@@ -88,7 +87,7 @@ public class TrashService {
             throw new UnauthorizedBranchDeletionException("You cannot delete main branch");
         }
 
-        branch.setTrashed(true);
+        branch.trash();
 
         branchRepository.save(branch);
         log.info("Branch moved to trash: documentId={}, branchId={}, userId={}", documentId, branchId, userId);
@@ -105,7 +104,7 @@ public class TrashService {
         var trashList = documentRepository.findAll(specification, pageable);
 
         return PageResponse.from(trashList.map(trash -> new TrashDocumentResponse(
-                trash.getId(), documentMapper.toDto(trash), LocalDateTime.now()
+                trash.getId(), documentMapper.toDto(trash), trash.getTrashedAt()
         )));
     }
 
@@ -120,7 +119,7 @@ public class TrashService {
         var trashList = branchRepository.findAll(specification, pageable);
 
         return PageResponse.from(trashList.map(trash -> new TrashBranchResponse(
-                trash.getId(), branchMapper.toDto(trash), LocalDateTime.now()
+                trash.getId(), branchMapper.toDto(trash), trash.getTrashedAt()
         )));
     }
 
@@ -153,13 +152,13 @@ public class TrashService {
     public CountResponse getTrashedDocumentCount() {
         var userId = UserIdUtils.getUserIdFromContext();
         log.debug("Document operation started: operation=getTrashedDocumentCount, userId={}", userId);
-        return new CountResponse(documentRepository.countAllByTrashedIsTrueAndOwnerId(userId));
+        return new CountResponse(documentRepository.countAllByTrashedAtIsNotNullAndOwnerId(userId));
     }
 
     public CountResponse getTrashedBranchesCount() {
         var userId = UserIdUtils.getUserIdFromContext();
         log.debug("Document operation started: operation=getTrashedBranchesCount, userId={}", userId);
-        return new CountResponse(branchRepository.countAllByTrashedIsTrueAndDocumentOwnerId(userId));
+        return new CountResponse(branchRepository.countAllByTrashedAtIsNotNullAndDocumentOwnerId(userId));
     }
 
     private void handleDocumentAction(UUID documentId, ActionType action) {
@@ -177,7 +176,7 @@ public class TrashService {
 
         switch (action) {
             case RESTORE -> {
-                document.setTrashed(false);
+                document.restore();
                 documentRepository.save(document);
                 log.info("Document restored: documentId={}, userId={}", documentId, userId);
             }
@@ -210,7 +209,7 @@ public class TrashService {
 
         switch (action) {
             case RESTORE -> {
-                branch.setTrashed(false);
+                branch.restore();
                 branchRepository.save(branch);
                 log.info("Branch restored: documentId={}, branchId={}, userId={}", documentId, branchId, userId);
             }

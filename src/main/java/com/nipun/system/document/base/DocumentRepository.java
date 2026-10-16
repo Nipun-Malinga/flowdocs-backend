@@ -14,28 +14,28 @@ import java.util.UUID;
 
 public interface DocumentRepository extends JpaRepository<Document, Long>, JpaSpecificationExecutor<Document> {
     @EntityGraph(attributePaths = {"owner", "sharedDocuments"})
-    @Query("select d from Document d where d.owner.id = :ownerId and d.trashed = false")
+    @Query("select d from Document d where d.owner.id = :ownerId and d.trashedAt is null")
     Page<Document> findAllByOwnerId(@Param("ownerId") Long ownerId, Pageable pageable);
 
     @EntityGraph(attributePaths = {"owner", "sharedDocuments"})
     Optional<Document> findByPublicIdAndOwnerId(UUID publicId, Long ownerId);
 
     @EntityGraph(attributePaths = {"sharedDocuments"})
-    @Query("select d from Document d join SharedDocument s on d.id = s.document.id where s.sharedUser.id = :userId and d.trashed = false")
+    @Query("select d from Document d join SharedDocument s on d.id = s.document.id where s.sharedUser.id = :userId and d.trashedAt is null")
     Page<Document> findAllSharedDocumentsWithUser(@Param("userId") Long userId, Pageable pageable);
 
     @EntityGraph(attributePaths = {"sharedDocuments"})
     Optional<Document> findByPublicId(UUID publicId);
 
-    int countAllByOwnerIdAndTrashedIsFalse(Long ownerId);
+    int countAllByOwnerIdAndTrashedAtIsNull(Long ownerId);
 
-    @Query("select count(d) from Document d where d.owner.id = :userId and d.trashed = false and d.favorite = true")
+    @Query("select count(d) from Document d where d.owner.id = :userId and d.trashedAt is null and d.favorite = true")
     int countAllFavoriteDocumentByUser(@Param("userId") Long userId);
 
-    Page<Document> findAllByTrashedIsTrueAndOwnerId(Long ownerId, Pageable pageable);
+    Page<Document> findAllByTrashedAtIsNotNullAndOwnerId(Long ownerId, Pageable pageable);
 
-    int countAllByTrashedIsTrueAndOwnerId(Long ownerId);
+    int countAllByTrashedAtIsNotNullAndOwnerId(Long ownerId);
 
-    @Query("select d from Document d where d.folder.publicId = :publicId and d.owner.id = :ownerId and d.trashed = false")
+    @Query("select d from Document d where d.folder.publicId = :publicId and d.owner.id = :ownerId and d.trashedAt is null")
     List<Document> findByFolderPublicIdAndOwnerId(@Param("publicId") UUID publicId, @Param("ownerId") Long ownerId);
 }

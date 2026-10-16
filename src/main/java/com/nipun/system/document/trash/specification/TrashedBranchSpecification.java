@@ -12,7 +12,7 @@ import java.util.UUID;
 public class TrashedBranchSpecification {
 
     public static Specification<Branch> isTrashed() {
-        return (root, query, cb) -> cb.isTrue(root.get("trashed"));
+        return (root, query, cb) -> cb.isNotNull(root.get("trashedAt"));
     }
 
     public static Specification<Branch> hasDocumentOwnerId(Long ownerId) {

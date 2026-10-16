@@ -15,8 +15,8 @@ public class BranchSpecification {
 
     public static Specification<Branch> isNotTrashed() {
         return (root, query, cb) -> cb.and(
-                cb.isFalse(root.get("trashed")),
-                cb.isFalse(root.get("document").get("trashed"))
+                cb.isNull(root.get("trashedAt")),
+                cb.isNull(root.get("document").get("trashedAt"))
         );
     }
 

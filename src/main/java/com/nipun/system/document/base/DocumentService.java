@@ -82,7 +82,7 @@ public class DocumentService {
     public CountResponse getDocumentCount() {
         var userId = UserIdUtils.getUserIdFromContext();
         log.debug("Document operation started: operation=getDocumentCount, userId={}", userId);
-        return new CountResponse(documentRepository.countAllByOwnerIdAndTrashedIsFalse(userId));
+        return new CountResponse(documentRepository.countAllByOwnerIdAndTrashedAtIsNull(userId));
     }
 
     @Transactional(readOnly = true)

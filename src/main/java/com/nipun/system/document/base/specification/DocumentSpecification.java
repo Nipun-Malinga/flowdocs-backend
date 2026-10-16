@@ -16,7 +16,7 @@ public class DocumentSpecification {
     }
 
     public static Specification<Document> isNotTrashed() {
-        return (root, query, cb) -> cb.isFalse(root.get("trashed"));
+        return (root, query, cb) -> cb.isNull(root.get("trashedAt"));
     }
 
     public static Specification<Document> hasTitle(String title) {

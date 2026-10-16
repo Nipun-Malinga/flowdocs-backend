@@ -22,7 +22,6 @@ public class BranchFactory {
                 .content(branchContent)
                 .owner(owner)
                 .status(Status.PUBLIC)
-                .trashed(false)
                 .build();
     }
 }

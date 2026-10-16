@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 public class SharedDocumentsSpecification {
 
     public static Specification<Document> isNotTrashed() {
-        return (root, query, cb) -> cb.isFalse(root.get("trashed"));
+        return (root, query, cb) -> cb.isNull(root.get("trashedAt"));
     }
 
     public static Specification<Document> isSharedWithUser(Long userId, Permission permission) {
