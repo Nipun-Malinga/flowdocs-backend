@@ -3,6 +3,8 @@ package com.nipun.system.shared.interceptors;
 import com.nipun.system.auth.exceptions.InvalidJwtTokenException;
 import com.nipun.system.auth.exceptions.JwtTokenNotFoundException;
 import com.nipun.system.shared.services.JwtService;
+import com.nipun.system.user.User;
+import com.nipun.system.user.UserRepository;
 import com.nipun.system.user.websocket.UserWebsocketService;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -16,10 +18,8 @@ import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Map;
 
 @RequiredArgsConstructor
@@ -29,6 +29,7 @@ public class AuthChannelInterceptor implements ChannelInterceptor {
     private static final String SESSION_AUTH_KEY = "WS_AUTH";
     private final JwtService jwtService;
     private final UserWebsocketService userWebsocketService;
+    private final UserRepository userRepository;
 
     @Override
     public Message<?> preSend(@NotNull Message<?> message, @NotNull MessageChannel channel) {
@@ -55,10 +56,11 @@ public class AuthChannelInterceptor implements ChannelInterceptor {
                 throw new InvalidJwtTokenException();
             }
 
+            var user = requireUnlockedUser(jwt.getUserId());
             UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                    jwt.getUserId(),
+                    user.getId(),
                     null,
-                    List.of(new SimpleGrantedAuthority("ROLE_" + jwt.getRole()))
+                    user.getAuthorities()
             );
 
             accessor.setUser(authentication);
@@ -74,6 +76,20 @@ public class AuthChannelInterceptor implements ChannelInterceptor {
                     (String) message.getHeaders().get("simpSessionId"), accessor.getUser());
 
             return MessageBuilder.createMessage(message.getPayload(), accessor.getMessageHeaders());
+        }
+
+        // Recheck existing sessions too, so locking also stops connected clients.
+        if (!StompCommand.DISCONNECT.equals(accessor.getCommand())) {
+            var authentication = accessor.getUser();
+            if (authentication == null && accessor.getSessionAttributes() != null) {
+                var saved = accessor.getSessionAttributes().get(SESSION_AUTH_KEY);
+                if (saved instanceof Authentication auth) {
+                    authentication = auth;
+                }
+            }
+            if (authentication instanceof Authentication auth && auth.getPrincipal() instanceof Long userId) {
+                requireUnlockedUser(userId);
+            }
         }
 
         if (accessor.getSessionId() != null) {
@@ -93,5 +109,13 @@ public class AuthChannelInterceptor implements ChannelInterceptor {
         }
 
         return message;
+    }
+
+    private User requireUnlockedUser(Long userId) {
+        var user = userRepository.findById(userId).orElseThrow(InvalidJwtTokenException::new);
+        if (!user.isAccountNonLocked()) {
+            throw new InvalidJwtTokenException();
+        }
+        return user;
     }
 }
