@@ -117,6 +117,7 @@ public class DocumentService {
                 .orElseThrow(DocumentNotFoundException::new);
 
         document.setTitle(request.getTitle());
+        document.setStatus(request.getStatus());
 
         return documentMapper.toDto(documentRepository.save(document));
     }
