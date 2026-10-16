@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
+@Slf4j
 @AllArgsConstructor
 @RestController
 @RequestMapping("/api/documents")
@@ -41,6 +43,8 @@ public class BranchController {
             UUID branchId,
             @RequestBody CreateBranchRequest request
     ) {
+        log.debug("Document request received: operation=createBranch, documentId={}, branchId={}",
+                documentId, branchId);
         var branchDto = branchService.createBranch(documentId, branchId, request.getBranchName());
         return ResponseEntity.ok(branchDto);
     }
@@ -56,6 +60,8 @@ public class BranchController {
             @Parameter(description = "Document branch ID", example = "8d5177f7-bc39-42b0-84bc-3a945be383c4")
             UUID branchId
     ) {
+        log.debug("Document request received: operation=getBranchContent, documentId={}, branchId={}",
+                documentId, branchId);
         var branchContentDto = branchService.getBranchContent(documentId, branchId);
         return ResponseEntity.ok(branchContentDto);
     }
@@ -71,6 +77,8 @@ public class BranchController {
             UUID branchId,
             @RequestBody @Valid UpdateContentRequest request
     ) {
+        log.debug("Document request received: operation=updateBranchContent, documentId={}, branchId={}",
+                documentId, branchId);
         var content = branchService.updateBranchContent(documentId, branchId, request.getContent());
         return ResponseEntity.ok(new ContentResponse(content.getContent()));
     }
@@ -85,6 +93,8 @@ public class BranchController {
             @Valid @ModelAttribute BranchFilter filter,
             @PageableDefault(size = 20, sort = "id") Pageable pageable
     ) {
+        log.debug("Document request received: operation=getAllBranches, documentId={}, page={}, size={}",
+                documentId, pageable.getPageNumber(), pageable.getPageSize());
         var paginatedBranches = branchService.getAllBranches(documentId, filter, pageable);
         return ResponseEntity.ok(paginatedBranches);
     }
@@ -103,6 +113,8 @@ public class BranchController {
             @Parameter(description = "Comparing Branch ID", example = "be0ff390-f94a-42d1-922a-893feae4aa0a")
             UUID compare
     ) {
+        log.debug("Document request received: operation=getVersionDiffs, documentId={}, base={}, compare={}",
+                documentId, base, compare);
         var diffResponseDto = branchService.getBranchDiffs(documentId, base, compare);
         return ResponseEntity.ok(diffResponseDto);
     }
@@ -121,6 +133,8 @@ public class BranchController {
             @Parameter(description = "Merge branch id", example = "3a5c4c09-2a79-4db4-85b1-8d7176125429")
             UUID mergeBranchId
     ) {
+        log.debug("Document request received: operation=mergeToMainBranch, documentId={}, branchId={}, mergeBranchId={}",
+                documentId, branchId, mergeBranchId);
         branchService.mergeBranches(documentId, branchId, mergeBranchId);
         return ResponseEntity.ok().build();
     }
@@ -131,6 +145,7 @@ public class BranchController {
     public ResponseEntity<CountResponse> getDocumentCount(
             @PathVariable(name = "documentId") UUID branchId
     ) {
+        log.debug("Document request received: operation=getDocumentCount, documentId={}", branchId);
         return ResponseEntity.ok(branchService.getAllBranchCount(branchId));
     }
 

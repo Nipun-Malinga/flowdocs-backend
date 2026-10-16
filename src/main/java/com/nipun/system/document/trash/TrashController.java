@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
+@Slf4j
 @RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/documents/trash")
@@ -35,6 +37,7 @@ public class TrashController {
             @Parameter(description = "The ID of the document", example = "bfb8777b-59bd-422b-8132-d1f64b09590d")
             UUID documentId
     ) {
+        log.debug("Document request received: operation=addDocumentToTrash, documentId={}", documentId);
         trashService.addDocumentToTrash(documentId);
         return ResponseEntity.noContent().build();
     }
@@ -50,6 +53,8 @@ public class TrashController {
             @Parameter(description = "Document branch ID", example = "8d5177f7-bc39-42b0-84bc-3a945be383c4")
             UUID branchId
     ) {
+        log.debug("Document request received: operation=addBranchToTrash, documentId={}, branchId={}",
+                documentId, branchId);
         trashService.addBranchToTrash(documentId, branchId);
         return ResponseEntity.noContent().build();
     }
@@ -61,6 +66,8 @@ public class TrashController {
             @Valid @ModelAttribute TrashedDocumentFilter filter,
             @PageableDefault(size = 20, sort = "id") Pageable pageable
     ) {
+        log.debug("Document request received: operation=getAllTrashedDocuments, page={}, size={}",
+                pageable.getPageNumber(), pageable.getPageSize());
         return ResponseEntity.ok(trashService.getAllTrashedDocuments(filter, pageable));
     }
 
@@ -71,6 +78,8 @@ public class TrashController {
             @Valid @ModelAttribute TrashedBranchFilter filter,
             @PageableDefault(size = 20, sort = "id") Pageable pageable
     ) {
+        log.debug("Document request received: operation=getAllTrashedBranches, page={}, size={}",
+                pageable.getPageNumber(), pageable.getPageSize());
         return ResponseEntity.ok(trashService.getAllTrashedBranches(filter, pageable));
     }
 
@@ -82,6 +91,7 @@ public class TrashController {
             @Parameter(description = "The ID of the document", example = "bfb8777b-59bd-422b-8132-d1f64b09590d")
             UUID documentId
     ) {
+        log.debug("Document request received: operation=restoreDocument, documentId={}", documentId);
         trashService.restoreDocument(documentId);
         return ResponseEntity.ok().build();
     }
@@ -97,6 +107,8 @@ public class TrashController {
             @Parameter(description = "Document branch ID", example = "8d5177f7-bc39-42b0-84bc-3a945be383c4")
             UUID branchId
     ) {
+        log.debug("Document request received: operation=restoreBranch, documentId={}, branchId={}",
+                documentId, branchId);
         trashService.restoreBranch(documentId, branchId);
         return ResponseEntity.ok().build();
     }
@@ -109,6 +121,7 @@ public class TrashController {
             @Parameter(description = "The ID of the document", example = "bfb8777b-59bd-422b-8132-d1f64b09590d")
             UUID documentId
     ) {
+        log.debug("Document request received: operation=deleteDocument, documentId={}", documentId);
         trashService.deleteDocument(documentId);
         return ResponseEntity.noContent().build();
     }
@@ -124,6 +137,8 @@ public class TrashController {
             @Parameter(description = "Document branch ID", example = "8d5177f7-bc39-42b0-84bc-3a945be383c4")
             UUID branchId
     ) {
+        log.debug("Document request received: operation=deleteBranch, documentId={}, branchId={}",
+                documentId, branchId);
         trashService.deleteBranch(documentId, branchId);
         return ResponseEntity.noContent().build();
     }
@@ -133,6 +148,7 @@ public class TrashController {
     @GetMapping("/count")
     @Operation(summary = "Trashed document count", description = "Get trashed document count")
     public ResponseEntity<CountResponse> getDocumentCount() {
+        log.debug("Document request received: operation=getDocumentCount");
         return ResponseEntity.ok(trashService.getTrashedDocumentCount());
     }
 
@@ -140,6 +156,7 @@ public class TrashController {
     @GetMapping("/branches/count")
     @Operation(summary = "Trashed branches count", description = "Get trashed branches count")
     public ResponseEntity<CountResponse> getBranchesCount() {
+        log.debug("Document request received: operation=getBranchesCount");
         return ResponseEntity.ok(trashService.getTrashedBranchesCount());
     }
 

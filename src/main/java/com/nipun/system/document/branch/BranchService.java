@@ -19,7 +19,7 @@ import com.nipun.system.shared.dtos.PaginatedData;
 import com.nipun.system.shared.utils.UserIdUtils;
 import com.nipun.system.user.UserRepository;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -29,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-@Log4j2
+@Slf4j
 @RequiredArgsConstructor
 @Service
 public class BranchService {
@@ -43,6 +43,8 @@ public class BranchService {
     @Transactional
     public BranchResponse createBranch(UUID documentId, UUID branchId, String branchName) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=createBranch, userId={}, documentId={}, branchId={}",
+                userId, documentId, branchId);
         var user = userRepository.findById(userId).orElseThrow();
 
         var document = documentRepository
@@ -51,8 +53,12 @@ public class BranchService {
 
         PermissionUtils.checkUserCanWrite(userId, document);
 
-        if (branchRepository.existsByBranchNameAndDocumentId(branchName, document.getId()))
+        if (branchRepository.existsByBranchNameAndDocumentId(branchName, document.getId())) {
+            log.warn("Document operation rejected: operation=createBranch, "
+                    + "reason=BranchTitleAlreadyExistsException, documentId={}, branchId={}, userId={}",
+                    documentId, branchId, userId);
             throw new BranchTitleAlreadyExistsException();
+        }
 
         var baseBranch = branchRepository
                 .findByPublicIdAndDocumentId(branchId, document.getId())
@@ -60,16 +66,25 @@ public class BranchService {
 
         var newBranch = BranchFactory.createNewBranch(document, branchName, baseBranch.getBranchContent(), user);
 
-        return branchMapper.toDto(branchRepository.save(newBranch));
+        newBranch = branchRepository.save(newBranch);
+        log.info("Branch created: documentId={}, branchId={}, baseBranchId={}, userId={}",
+                documentId, newBranch.getPublicId(), branchId, userId);
+        return branchMapper.toDto(newBranch);
     }
 
     @Transactional(readOnly = true)
     public PageResponse<BranchResponse> getAllBranches(UUID documentId, BranchFilter filter, Pageable pageable) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=getAllBranches, userId={}, documentId={}, page={}, size={}",
+                userId, documentId, pageable.getPageNumber(), pageable.getPageSize());
         var document = documentRepository.findByPublicId(documentId).orElseThrow(DocumentNotFoundException::new);
 
-        if (PermissionUtils.isUnauthorizedUser(userId, document))
+        if (PermissionUtils.isUnauthorizedUser(userId, document)) {
+            log.warn("Document operation rejected: operation=getAllBranches, "
+                    + "reason=UnauthorizedDocumentException, documentId={}, userId={}",
+                    documentId, userId);
             throw new UnauthorizedDocumentException();
+        }
 
         var specification = branchSpecification.buildSpecification(document.getId(), filter);
         var branches = branchRepository.findAll(specification, pageable);
@@ -80,13 +95,20 @@ public class BranchService {
     @Transactional(readOnly = true)
     public PaginatedData getAllBranches(UUID documentId, int pageNumber, int size) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=getAllBranches, userId={}, documentId={}, "
+                + "pageNumber={}, size={}",
+                userId, documentId, pageNumber, size);
 
         var document = documentRepository
                 .findByPublicId(documentId)
                 .orElseThrow(DocumentNotFoundException::new);
 
-        if (PermissionUtils.isUnauthorizedUser(userId, document))
+        if (PermissionUtils.isUnauthorizedUser(userId, document)) {
+            log.warn("Document operation rejected: operation=getAllBranches, "
+                    + "reason=UnauthorizedDocumentException, documentId={}, userId={}",
+                    documentId, userId);
             throw new UnauthorizedDocumentException();
+        }
 
         PageRequest pageRequest = PageRequest.of(pageNumber, size);
 
@@ -112,13 +134,19 @@ public class BranchService {
     @Transactional(readOnly = true)
     public CountResponse getAllBranchCount(UUID documentId) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=getAllBranchCount, userId={}, documentId={}",
+                userId, documentId);
 
         var document = documentRepository
                 .findByPublicId(documentId)
                 .orElseThrow(DocumentNotFoundException::new);
 
-        if (PermissionUtils.isUnauthorizedUser(userId, document))
+        if (PermissionUtils.isUnauthorizedUser(userId, document)) {
+            log.warn("Document operation rejected: operation=getAllBranchCount, "
+                    + "reason=UnauthorizedDocumentException, documentId={}, userId={}",
+                    documentId, userId);
             throw new UnauthorizedDocumentException();
+        }
 
         return new CountResponse(branchRepository.countAllByDocumentId(document.getId()));
     }
@@ -127,6 +155,8 @@ public class BranchService {
     @Transactional(readOnly = true)
     public ContentResponse getBranchContent(UUID documentId, UUID branchId) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=getBranchContent, userId={}, documentId={}, branchId={}",
+                userId, documentId, branchId);
 
         var document = documentRepository
                 .findByPublicId(documentId)
@@ -137,8 +167,12 @@ public class BranchService {
                 .orElseThrow(BranchNotFoundException::new);
 
 
-        if (PermissionUtils.isUnauthorizedUser(userId, document))
+        if (PermissionUtils.isUnauthorizedUser(userId, document)) {
+            log.warn("Document operation rejected: operation=getBranchContent, "
+                    + "reason=UnauthorizedDocumentException, documentId={}, branchId={}, userId={}",
+                    documentId, branchId, userId);
             throw new UnauthorizedDocumentException();
+        }
 
         return new ContentResponse(branch.getBranchContent());
     }
@@ -146,6 +180,8 @@ public class BranchService {
     @Transactional
     public ContentResponse updateBranchContent(UUID documentId, UUID branchId, String content) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=updateBranchContent, userId={}, documentId={}, branchId={}",
+                userId, documentId, branchId);
 
         var document = documentRepository
                 .findByPublicId(documentId)
@@ -164,6 +200,7 @@ public class BranchService {
         document.setUpdatedAt(updatedAt);
 
         branchRepository.save(branch);
+        log.info("Branch content updated: documentId={}, branchId={}, userId={}", documentId, branchId, userId);
 
         return new ContentResponse(branch.getBranchContent());
     }
@@ -171,6 +208,8 @@ public class BranchService {
     @PreAuthorize("@documentReadAuthorization.checkBranchDiffAccess(#documentId, #base, #compare)")
     @Transactional(readOnly = true)
     public DiffResponse getBranchDiffs(UUID documentId, UUID base, UUID compare) {
+        log.debug("Document operation started: operation=getBranchDiffs, documentId={}, base={}, compare={}",
+                documentId, base, compare);
         var document = documentRepository
                 .findByPublicId(documentId)
                 .orElseThrow(DocumentNotFoundException::new);
@@ -189,8 +228,12 @@ public class BranchService {
 
         var userId = UserIdUtils.getUserIdFromContext();
 
-        if (PermissionUtils.isUnauthorizedUser(userId, document))
+        if (PermissionUtils.isUnauthorizedUser(userId, document)) {
+            log.warn("Document operation rejected: operation=getBranchDiffs, "
+                    + "reason=UnauthorizedDocumentException, documentId={}, base={}, compare={}, userId={}",
+                    documentId, base, compare, userId);
             throw new UnauthorizedDocumentException();
+        }
 
         return diffUtils.buildDiffResponse(baseBranch.getBranchContent(), compareBranch.getBranchContent());
     }
@@ -198,6 +241,9 @@ public class BranchService {
     @Transactional
     public void mergeBranches(UUID documentId, UUID branchId, UUID mergeBranchId) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=mergeBranches, userId={}, documentId={}, "
+                + "branchId={}, mergeBranchId={}",
+                userId, documentId, branchId, mergeBranchId);
 
         var document = documentRepository
                 .findByPublicId(documentId)
@@ -220,5 +266,7 @@ public class BranchService {
         document.setUpdatedAt(updatedAt);
 
         branchRepository.save(baseBranch);
+        log.info("Branches merged: documentId={}, targetBranchId={}, sourceBranchId={}, userId={}",
+                documentId, branchId, mergeBranchId, userId);
     }
 }

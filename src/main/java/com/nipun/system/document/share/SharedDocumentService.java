@@ -20,6 +20,7 @@ import com.nipun.system.shared.utils.UserIdUtils;
 import com.nipun.system.user.UserRepository;
 import com.nipun.system.user.exceptions.UserNotFoundException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,6 +32,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+@Slf4j
 @RequiredArgsConstructor
 @Service
 public class SharedDocumentService {
@@ -46,13 +48,18 @@ public class SharedDocumentService {
     @Transactional
     public SharedDocumentResponse shareDocument(UUID documentId, ShareDocumentRequest request) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=shareDocument, userId={}, documentId={}", userId, documentId);
 
         var document = documentRepository
                 .findByPublicIdAndOwnerId(documentId, userId)
                 .orElseThrow(DocumentNotFoundException::new);
 
-        if (Objects.equals(request.getUserId(), userId))
+        if (Objects.equals(request.getUserId(), userId)) {
+            log.warn("Document operation rejected: operation=shareDocument, "
+                    + "reason=IllegalArgumentException, documentId={}, userId={}",
+                    documentId, userId);
             throw new IllegalArgumentException("You cannot share a document with its owner.");
+        }
 
         var sharedUser = userRepository
                 .findById(request.getUserId())
@@ -72,12 +79,15 @@ public class SharedDocumentService {
         document.setUpdatedAt(LocalDateTime.now());
 
         documentRepository.save(document);
+        log.info("Document sharing saved: documentId={}, userId={}, sharedUserId={}, permission={}",
+                documentId, userId, request.getUserId(), request.getPermission());
 
         return sharedDocumentMapper.toSharedDocumentDto(sharedDocument);
     }
 
     @PreAuthorize("@documentReadAuthorization.checkDocumentAccess(#documentId)")
     public List<SharedDocumentResponse> getAllSharedUsers(UUID documentId) {
+        log.debug("Document operation started: operation=getAllSharedUsers, documentId={}", documentId);
         var document = findAccessibleDocument(documentId);
 
         return document.getSharedUsers().stream()
@@ -90,6 +100,8 @@ public class SharedDocumentService {
     public PageResponse<SharedDocumentResponse> getAllSharedUsers(
             UUID documentId, SharedDocumentFilter filter, Pageable pageable
     ) {
+        log.debug("Document operation started: operation=getAllSharedUsers, documentId={}, page={}, size={}",
+                documentId, pageable.getPageNumber(), pageable.getPageSize());
         var document = findAccessibleDocument(documentId);
         var specification = sharedDocumentSpecification.buildSpecification(document, filter);
         var sharedUsers = sharedDocumentRepository.findAll(specification, pageable);
@@ -101,14 +113,19 @@ public class SharedDocumentService {
         var userId = UserIdUtils.getUserIdFromContext();
         var document = documentRepository.findByPublicId(documentId).orElseThrow(DocumentNotFoundException::new);
 
-        if (PermissionUtils.isUnauthorizedUser(userId, document))
+        if (PermissionUtils.isUnauthorizedUser(userId, document)) {
+            log.warn("Document operation rejected: operation=findAccessibleDocument, "
+                    + "reason=UnauthorizedDocumentException, documentId={}, userId={}",
+                    documentId, userId);
             throw new UnauthorizedDocumentException();
+        }
 
         return document;
     }
 
     public CountResponse getSharedDocumentWithUserCount() {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=getSharedDocumentWithUserCount, userId={}", userId);
         return new CountResponse(sharedDocumentRepository.countAllBySharedUserId(userId));
     }
 
@@ -117,6 +134,8 @@ public class SharedDocumentService {
             SharedDocumentsFilter filter, Pageable pageable
     ) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=getAllSharedDocumentsWithUser, userId={}, page={}, size={}",
+                userId, pageable.getPageNumber(), pageable.getPageSize());
         var specification = sharedDocumentsSpecification.buildSpecification(userId, filter);
         var documents = documentRepository.findAll(specification, pageable);
 
@@ -125,6 +144,9 @@ public class SharedDocumentService {
 
     public PaginatedData getAllSharedDocumentsWithUser(int pageNumber, int size) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=getAllSharedDocumentsWithUser, userId={}, "
+                + "pageNumber={}, size={}",
+                userId, pageNumber, size);
 
         PageRequest pageRequest = PageRequest.of(pageNumber, size);
 
@@ -149,16 +171,22 @@ public class SharedDocumentService {
 
     public void removeDocumentAccess(UUID documentId) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=removeDocumentAccess, userId={}, documentId={}",
+                userId, documentId);
 
         var sharedDocument = sharedDocumentRepository
                 .findByDocumentPublicIdAndSharedUserId(documentId, userId)
                 .orElseThrow(UnauthorizedDocumentException::new);
 
         sharedDocumentRepository.delete(sharedDocument);
+        log.info("Own document access removed: documentId={}, userId={}", documentId, userId);
     }
 
     public void removeDocumentAccess(UUID documentId, Long sharedUserId) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=removeDocumentAccess, userId={}, "
+                + "documentId={}, sharedUserId={}",
+                userId, documentId, sharedUserId);
 
         var document = documentRepository
                 .findByPublicIdAndOwnerId(documentId, userId)
@@ -167,5 +195,7 @@ public class SharedDocumentService {
         document.removeSharedUser(sharedUserId);
 
         documentRepository.save(document);
+        log.info("Shared user access removal saved: documentId={}, userId={}, sharedUserId={}",
+                documentId, userId, sharedUserId);
     }
 }

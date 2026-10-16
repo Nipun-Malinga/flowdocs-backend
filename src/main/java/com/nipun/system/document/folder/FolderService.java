@@ -13,6 +13,7 @@ import com.nipun.system.shared.dtos.PageResponse;
 import com.nipun.system.shared.utils.UserIdUtils;
 import com.nipun.system.user.UserRepository;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+@Slf4j
 @AllArgsConstructor
 @Service
 public class FolderService {
@@ -31,6 +33,7 @@ public class FolderService {
     private final DocumentSpecification documentSpecification;
 
     public FolderResponse createFolder(FolderRequest request) {
+        log.debug("Document operation started: operation=createFolder");
         var folder = folderMapper.toEntity(request);
 
         var userId = UserIdUtils.getUserIdFromContext();
@@ -40,11 +43,15 @@ public class FolderService {
         folder.setOwner(user);
         folder.setCreatedAt(LocalDateTime.now());
 
-        return folderMapper.toDto(folderRepository.save(folder));
+        folder = folderRepository.save(folder);
+        log.info("Folder created: folderId={}, userId={}", folder.getPublicId(), userId);
+        return folderMapper.toDto(folder);
     }
 
     public FolderResponse createSubFolder(UUID parentFolderPublicId, FolderRequest request) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=createSubFolder, userId={}, parentFolderPublicId={}",
+                userId, parentFolderPublicId);
 
         var parentFolder = folderRepository.findByPublicIdAndOwnerId(parentFolderPublicId, userId).orElseThrow(FolderNotFoundException::new);
 
@@ -54,17 +61,24 @@ public class FolderService {
         parentFolder.addSubFolder(folder);
         folder.setCreatedAt(LocalDateTime.now());
 
-        return folderMapper.toDto(folderRepository.save(folder));
+        folder = folderRepository.save(folder);
+        log.info("Subfolder created: folderId={}, parentFolderId={}, userId={}",
+                folder.getPublicId(), parentFolderPublicId, userId);
+        return folderMapper.toDto(folder);
     }
 
     public FolderResponse updateFolder(UUID folderPublicId, FolderRequest request) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=updateFolder, userId={}, folderPublicId={}",
+                userId, folderPublicId);
 
         var folder = folderRepository.findByPublicIdAndOwnerId(folderPublicId, userId).orElseThrow(FolderNotFoundException::new);
 
         folder.setName(request.getName());
 
-        return folderMapper.toDto(folderRepository.save(folder));
+        folder = folderRepository.save(folder);
+        log.info("Folder updated: folderId={}, userId={}", folderPublicId, userId);
+        return folderMapper.toDto(folder);
     }
 
     @Transactional(readOnly = true)
@@ -72,6 +86,9 @@ public class FolderService {
             UUID folderPublicId, DocumentFilter filter, Pageable pageable
     ) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=getAllDocumentList, userId={}, "
+                + "folderPublicId={}, page={}, size={}",
+                userId, folderPublicId, pageable.getPageNumber(), pageable.getPageSize());
         var specification = documentSpecification.buildFolderSpecification(userId, folderPublicId, filter);
         var documents = documentRepository.findAll(specification, pageable);
 
@@ -80,6 +97,8 @@ public class FolderService {
 
     public DocumentResponse addDocumentToFolder(UUID folderId, UUID documentId) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=addDocumentToFolder, userId={}, folderId={}, documentId={}",
+                userId, folderId, documentId);
 
         var documents = documentRepository.findByPublicIdAndOwnerId(documentId, userId).orElseThrow(DocumentNotFoundException::new);
 
@@ -87,6 +106,8 @@ public class FolderService {
 
         documents.setFolder(folder);
 
-        return documentMapper.toDto(documentRepository.save(documents));
+        documents = documentRepository.save(documents);
+        log.info("Document added to folder: documentId={}, folderId={}, userId={}", documentId, folderId, userId);
+        return documentMapper.toDto(documents);
     }
 }

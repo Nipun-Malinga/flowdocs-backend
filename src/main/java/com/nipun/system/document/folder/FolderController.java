@@ -7,6 +7,7 @@ import com.nipun.system.document.folder.dtos.FolderResponse;
 import com.nipun.system.shared.dtos.PageResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +16,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.UUID;
 
+@Slf4j
 @RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/documents")
@@ -26,6 +28,7 @@ public class FolderController {
             @RequestBody @Valid FolderRequest request,
             UriComponentsBuilder uriBuilder
     ) {
+        log.debug("Document request received: operation=createFolder");
         var folderResponse = folderService.createFolder(request);
         var uri = uriBuilder.path("/api/documents/folders/{folderId}")
                 .buildAndExpand(folderResponse.getId())
@@ -39,6 +42,8 @@ public class FolderController {
             @RequestBody @Valid FolderRequest request,
             UriComponentsBuilder uriBuilder
     ) {
+        log.debug("Document request received: operation=createSubFolder, parentFolderPublicId={}",
+                parentFolderPublicId);
         var folderResponse = folderService.createSubFolder(parentFolderPublicId, request);
         var uri = uriBuilder.path("/api/documents/folders/{folderId}")
                 .buildAndExpand(folderResponse.getId())
@@ -51,6 +56,7 @@ public class FolderController {
             @PathVariable(name = "folderId") UUID parentFolderPublicId,
             @RequestBody @Valid FolderRequest request
     ) {
+        log.debug("Document request received: operation=updateFolder, folderId={}", parentFolderPublicId);
         var folderResponse = folderService.updateFolder(parentFolderPublicId, request);
         return ResponseEntity.ok(folderResponse);
     }
@@ -61,6 +67,8 @@ public class FolderController {
             @Valid @ModelAttribute DocumentFilter filter,
             @PageableDefault(size = 20, sort = "id") Pageable pageable
     ) {
+        log.debug("Document request received: operation=getAllDocumentsByFolder, folderPublicId={}, page={}, size={}",
+                folderPublicId, pageable.getPageNumber(), pageable.getPageSize());
         var documentDtoList = folderService.getAllDocumentList(folderPublicId, filter, pageable);
         return ResponseEntity.ok(documentDtoList);
     }
@@ -70,6 +78,8 @@ public class FolderController {
             @PathVariable(name = "folderId") UUID folderId,
             @PathVariable(name = "documentId") UUID documentId
     ) {
+        log.debug("Document request received: operation=addDocumentToFolder, folderId={}, documentId={}",
+                folderId, documentId);
         var documentDto = folderService.addDocumentToFolder(folderId, documentId);
         return ResponseEntity.ok(documentDto);
     }

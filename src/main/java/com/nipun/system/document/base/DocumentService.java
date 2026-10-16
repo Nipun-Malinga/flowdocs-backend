@@ -16,6 +16,7 @@ import com.nipun.system.shared.dtos.PaginatedData;
 import com.nipun.system.shared.utils.UserIdUtils;
 import com.nipun.system.user.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
+@Slf4j
 @RequiredArgsConstructor
 @Service
 public class DocumentService {
@@ -38,6 +40,8 @@ public class DocumentService {
             CreateDocumentRequest request
     ) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=createDocument, userId={}, templateId={}",
+                userId, request.getTemplateId());
 
         var user = userRepository.findById(userId).orElseThrow();
 
@@ -49,6 +53,8 @@ public class DocumentService {
                 .createNewDocument(user, request.getTitle(), request.getStatus(), template);
 
         document = documentRepository.save(document);
+        log.info("Document created: documentId={}, userId={}, templateId={}",
+                document.getPublicId(), userId, request.getTemplateId());
 
         return documentMapper.toDto(document);
     }
@@ -58,24 +64,32 @@ public class DocumentService {
     public DocumentResponse getDocument(UUID documentId) {
 
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=getDocument, userId={}, documentId={}", userId, documentId);
 
         var document = documentRepository.findByPublicId(documentId)
                 .orElseThrow(DocumentNotFoundException::new);
 
-        if (PermissionUtils.isUnauthorizedUser(userId, document))
+        if (PermissionUtils.isUnauthorizedUser(userId, document)) {
+            log.warn("Document operation rejected: operation=getDocument, "
+                    + "reason=UnauthorizedDocumentException, documentId={}, userId={}",
+                    documentId, userId);
             throw new UnauthorizedDocumentException();
+        }
 
         return documentMapper.toDto(document);
     }
 
     public CountResponse getDocumentCount() {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=getDocumentCount, userId={}", userId);
         return new CountResponse(documentRepository.countAllByOwnerIdAndTrashedIsFalse(userId));
     }
 
     @Transactional(readOnly = true)
     public PageResponse<DocumentResponse> getAllDocuments(DocumentFilter filter, Pageable pageable) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=getAllDocuments, userId={}, page={}, size={}",
+                userId, pageable.getPageNumber(), pageable.getPageSize());
         var specification = documentSpecification.buildSpecification(userId, filter);
         var documents = documentRepository.findAll(specification, pageable);
 
@@ -85,6 +99,8 @@ public class DocumentService {
     @Transactional(readOnly = true)
     public PaginatedData getAllDocuments(int pageNumber, int size) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=getAllDocuments, userId={}, pageNumber={}, size={}",
+                userId, pageNumber, size);
 
         PageRequest pageRequest = PageRequest.of(pageNumber, size);
 
@@ -111,6 +127,7 @@ public class DocumentService {
     public DocumentResponse updateDocument(UUID documentId, UpdateDocumentRequest request) {
 
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=updateDocument, userId={}, documentId={}", userId, documentId);
 
         var document = documentRepository
                 .findByPublicIdAndOwnerId(documentId, userId)
@@ -119,21 +136,28 @@ public class DocumentService {
         document.setTitle(request.getTitle());
         document.setStatus(request.getStatus());
 
-        return documentMapper.toDto(documentRepository.save(document));
+        document = documentRepository.save(document);
+        log.info("Document updated: documentId={}, userId={}", documentId, userId);
+        return documentMapper.toDto(document);
     }
 
     public DocumentResponse toggleFavorite(UUID documentId) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=toggleFavorite, userId={}, documentId={}", userId, documentId);
 
         var document = documentRepository.findByPublicIdAndOwnerId(documentId, userId).orElseThrow(DocumentNotFoundException::new);
 
         document.setFavorite(!document.getFavorite());
 
-        return documentMapper.toDto(documentRepository.save(document));
+        document = documentRepository.save(document);
+        log.info("Document favorite changed: documentId={}, userId={}, favorite={}",
+                documentId, userId, document.getFavorite());
+        return documentMapper.toDto(document);
     }
 
     public CountResponse getDocumentFavoriteCount() {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=getDocumentFavoriteCount, userId={}", userId);
         return new CountResponse(documentRepository.countAllFavoriteDocumentByUser(userId));
     }
 }

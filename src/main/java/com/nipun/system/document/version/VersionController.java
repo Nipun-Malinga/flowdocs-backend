@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
+@Slf4j
 @AllArgsConstructor
 @RestController
 @RequestMapping("/api/documents")
@@ -40,6 +42,8 @@ public class VersionController {
             @Valid @RequestBody
             CreateVersionRequest request
     ) {
+        log.debug("Document request received: operation=createNewVersion, documentId={}, branchId={}",
+                documentId, branchId);
         var newVersion = versionService.createNewVersion(documentId, branchId, request.getTitle(), request.getStatus());
         return ResponseEntity.ok(newVersion);
     }
@@ -54,6 +58,8 @@ public class VersionController {
             @Valid @ModelAttribute VersionFilter filter,
             @PageableDefault(size = 20, sort = "id") Pageable pageable
     ) {
+        log.debug("Document request received: operation=getAllDocumentVersions, documentId={}, page={}, size={}",
+                documentId, pageable.getPageNumber(), pageable.getPageSize());
         var paginatedVersions = versionService
                 .getAllDocumentVersions(documentId, filter, pageable);
         return ResponseEntity.ok(paginatedVersions);
@@ -70,6 +76,8 @@ public class VersionController {
             @PathVariable(name = "versionId")
             UUID versionId
     ) {
+        log.debug("Document request received: operation=getDocumentVersionContent, documentId={}, versionId={}",
+                documentId, versionId);
         var versionContentDto = versionService.getVersionContent(documentId, versionId);
         return ResponseEntity.ok(versionContentDto);
     }
@@ -88,6 +96,8 @@ public class VersionController {
             @Parameter(description = "Comparing version ID", example = "be0ff390-f94a-42d1-922a-893feae4aa0a")
             UUID compare
     ) {
+        log.debug("Document request received: operation=getVersionDiffs, documentId={}, base={}, compare={}",
+                documentId, base, compare);
         var diffResponseDto = versionService.getVersionDiffs(documentId, base, compare);
         return ResponseEntity.ok(diffResponseDto);
     }
@@ -106,6 +116,8 @@ public class VersionController {
             @Parameter(description = "Document version ID", example = "d361bae1-01ee-4392-811c-57b9593c2460")
             UUID versionId
     ) {
+        log.debug("Document request received: operation=mergeVersionToBranch, documentId={}, branchId={}, versionId={}",
+                documentId, branchId, versionId);
         versionService.mergeVersionToBranch(documentId, branchId, versionId);
         return ResponseEntity.noContent().build();
     }

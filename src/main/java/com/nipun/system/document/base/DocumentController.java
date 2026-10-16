@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +21,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.UUID;
 
+@Slf4j
 @RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/documents")
@@ -35,6 +37,7 @@ public class DocumentController {
             @RequestBody @Valid CreateDocumentRequest request,
             UriComponentsBuilder uriBuilder
     ) {
+        log.debug("Document request received: operation=createDocument");
         var document = documentService.createDocument(request);
 
         var uri = uriBuilder.path("/api/documents/{documentId}")
@@ -51,6 +54,7 @@ public class DocumentController {
             @Parameter(description = "The ID of the document", example = "bfb8777b-59bd-422b-8132-d1f64b09590d")
             UUID documentId
     ) {
+        log.debug("Document request received: operation=getDocument, documentId={}", documentId);
         var documentDto = documentService.getDocument(documentId);
         return ResponseEntity.ok(documentDto);
     }
@@ -62,6 +66,8 @@ public class DocumentController {
             @Valid @ModelAttribute DocumentFilter filter,
             @PageableDefault(size = 20, sort = "id") Pageable pageable
     ) {
+        log.debug("Document request received: operation=getAllDocuments, page={}, size={}",
+                pageable.getPageNumber(), pageable.getPageSize());
         var paginatedDocumentDtoList = documentService.getAllDocuments(filter, pageable);
         return ResponseEntity.ok(paginatedDocumentDtoList);
     }
@@ -75,6 +81,7 @@ public class DocumentController {
             UUID documentId,
             @RequestBody @Valid UpdateDocumentRequest request
     ) {
+        log.debug("Document request received: operation=updateDocument, documentId={}", documentId);
         var documentDto = documentService.updateDocument(documentId, request);
         return ResponseEntity.ok(documentDto);
     }
@@ -83,6 +90,7 @@ public class DocumentController {
     @GetMapping("/count")
     @Operation(summary = "Document count", description = "Get user non trashed document count")
     public ResponseEntity<CountResponse> getDocumentCount() {
+        log.debug("Document request received: operation=getDocumentCount");
         return ResponseEntity.ok(documentService.getDocumentCount());
     }
 
@@ -94,6 +102,7 @@ public class DocumentController {
             @Parameter(description = "The ID of the document", example = "bfb8777b-59bd-422b-8132-d1f64b09590d")
             UUID documentId
     ) {
+        log.debug("Document request received: operation=toggleFavorite, documentId={}", documentId);
         return ResponseEntity.ok(documentService.toggleFavorite(documentId));
     }
 
@@ -101,6 +110,7 @@ public class DocumentController {
     @GetMapping("/favorites/count")
     @Operation(summary = "Favorite documents", description = "Get all user favorite documents")
     public ResponseEntity<CountResponse> getDocumentFavoriteCount() {
+        log.debug("Document request received: operation=getDocumentFavoriteCount");
         return ResponseEntity.ok(documentService.getDocumentFavoriteCount());
     }
 }

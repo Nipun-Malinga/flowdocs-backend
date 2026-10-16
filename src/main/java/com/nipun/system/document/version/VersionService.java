@@ -19,6 +19,7 @@ import com.nipun.system.shared.dtos.PaginatedData;
 import com.nipun.system.shared.utils.UserIdUtils;
 import com.nipun.system.user.UserRepository;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -30,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+@Slf4j
 @AllArgsConstructor
 @Service
 public class VersionService {
@@ -56,6 +58,8 @@ public class VersionService {
             Status status
     ) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=createNewVersion, userId={}, documentId={}, branchId={}",
+                userId, documentId, branchId);
 
         var document = documentRepository
                 .findByPublicId(documentId)
@@ -67,12 +71,18 @@ public class VersionService {
 
         var branch = document.getBranch(branchId);
 
-        if (branch == null)
+        if (branch == null) {
+            log.warn("Document operation rejected: operation=createNewVersion, "
+                    + "reason=BranchNotFoundException, documentId={}, branchId={}, userId={}",
+                    documentId, branchId, userId);
             throw new BranchNotFoundException();
+        }
 
         var version = versionFactory.createNewVersion(branch, user, branch.getBranchContent(), title, status);
 
         version = versionRepository.save(version);
+        log.info("Version created: documentId={}, branchId={}, versionId={}, userId={}",
+                documentId, branchId, version.getPublicId(), userId);
 
         return versionMapper.toDto(version);
     }
@@ -82,6 +92,9 @@ public class VersionService {
             UUID documentId, VersionFilter filter, Pageable pageable
     ) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=getAllDocumentVersions, userId={}, "
+                + "documentId={}, page={}, size={}",
+                userId, documentId, pageable.getPageNumber(), pageable.getPageSize());
         var document = documentRepository.findByPublicId(documentId).orElseThrow(DocumentNotFoundException::new);
         var specification = versionSpecification.buildSpecification(document.getId(), filter);
 
@@ -95,6 +108,9 @@ public class VersionService {
     @Transactional(readOnly = true)
     public PaginatedData getAllDocumentVersions(UUID documentId, int pageNumber, int size) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=getAllDocumentVersions, userId={}, "
+                + "documentId={}, pageNumber={}, size={}",
+                userId, documentId, pageNumber, size);
 
         var document = documentRepository.findByPublicId(documentId).orElseThrow(DocumentNotFoundException::new);
 
@@ -123,6 +139,8 @@ public class VersionService {
     @Cacheable(value = "document_version_contents", key = "{#documentId, #versionId}")
     @Transactional(readOnly = true)
     public ContentResponse getVersionContent(UUID documentId, UUID versionId) {
+        log.debug("Document operation started: operation=getVersionContent, documentId={}, versionId={}",
+                documentId, versionId);
         var document = documentRepository
                 .findByPublicId(documentId)
                 .orElseThrow(DocumentNotFoundException::new);
@@ -136,8 +154,12 @@ public class VersionService {
 
         var userId = UserIdUtils.getUserIdFromContext();
 
-        if (PermissionUtils.isUnauthorizedUser(userId, document))
+        if (PermissionUtils.isUnauthorizedUser(userId, document)) {
+            log.warn("Document operation rejected: operation=getVersionContent, "
+                    + "reason=UnauthorizedDocumentException, documentId={}, versionId={}, userId={}",
+                    documentId, versionId, userId);
             throw new UnauthorizedDocumentException();
+        }
 
         return new ContentResponse(version.getVersionContent());
     }
@@ -145,6 +167,9 @@ public class VersionService {
     @Transactional
     public void mergeVersionToBranch(UUID documentId, UUID branchId, UUID versionId) {
         var userId = UserIdUtils.getUserIdFromContext();
+        log.debug("Document operation started: operation=mergeVersionToBranch, userId={}, "
+                + "documentId={}, branchId={}, versionId={}",
+                userId, documentId, branchId, versionId);
 
         var document = documentRepository
                 .findByPublicId(documentId)
@@ -167,12 +192,16 @@ public class VersionService {
         document.setUpdatedAt(updatedAt);
 
         branchRepository.save(branch);
+        log.info("Version merged into branch: documentId={}, branchId={}, versionId={}, userId={}",
+                documentId, branchId, versionId, userId);
     }
 
     @PreAuthorize("@documentReadAuthorization.checkVersionDiffAccess(#documentId, #base, #compare)")
     @Cacheable(value = "document_version_diffs", key = "{#documentId, #base, #compare}")
     @Transactional(readOnly = true)
     public DiffResponse getVersionDiffs(UUID documentId, UUID base, UUID compare) {
+        log.debug("Document operation started: operation=getVersionDiffs, documentId={}, base={}, compare={}",
+                documentId, base, compare);
         var document = documentRepository.findByPublicId(documentId)
                 .orElseThrow(DocumentNotFoundException::new);
 
@@ -189,8 +218,12 @@ public class VersionService {
 
         var userId = UserIdUtils.getUserIdFromContext();
 
-        if (PermissionUtils.isUnauthorizedUser(userId, document))
+        if (PermissionUtils.isUnauthorizedUser(userId, document)) {
+            log.warn("Document operation rejected: operation=getVersionDiffs, "
+                    + "reason=UnauthorizedDocumentException, documentId={}, base={}, compare={}, userId={}",
+                    documentId, base, compare, userId);
             throw new UnauthorizedDocumentException();
+        }
 
         return diffUtils.buildDiffResponse(baseVersion.getVersionContent(), compareVersion.getVersionContent());
     }

@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
+@Slf4j
 @AllArgsConstructor
 @RestController
 @RequestMapping("/api/documents")
@@ -39,6 +41,7 @@ public class SharedDocumentController {
             @Valid
             ShareDocumentRequest request
     ) {
+        log.debug("Document request received: operation=shareDocument, documentId={}", documentId);
         var sharedDocumentDto = sharedDocumentService.shareDocument(documentId, request);
         return ResponseEntity.ok(sharedDocumentDto);
     }
@@ -53,6 +56,8 @@ public class SharedDocumentController {
             @Valid @ModelAttribute SharedDocumentFilter filter,
             @PageableDefault(size = 20, sort = "id") Pageable pageable
     ) {
+        log.debug("Document request received: operation=getAllSharedUsers, documentId={}, page={}, size={}",
+                documentId, pageable.getPageNumber(), pageable.getPageSize());
         var sharedUsers = sharedDocumentService.getAllSharedUsers(documentId, filter, pageable);
         return ResponseEntity.ok(sharedUsers);
     }
@@ -64,6 +69,8 @@ public class SharedDocumentController {
             @Valid @ModelAttribute SharedDocumentsFilter filter,
             @PageableDefault(size = 20, sort = "id") Pageable pageable
     ) {
+        log.debug("Document request received: operation=getAllSharedDocumentsWithUser, page={}, size={}",
+                pageable.getPageNumber(), pageable.getPageSize());
         var paginatedDocuments = sharedDocumentService.getAllSharedDocumentsWithUser(filter, pageable);
         return ResponseEntity.ok(paginatedDocuments);
     }
@@ -76,6 +83,7 @@ public class SharedDocumentController {
             @Parameter(description = "The ID of the document", example = "bfb8777b-59bd-422b-8132-d1f64b09590d")
             UUID documentId
     ) {
+        log.debug("Document request received: operation=removeDocumentAccess, documentId={}", documentId);
         sharedDocumentService.removeDocumentAccess(documentId);
         return ResponseEntity.noContent().build();
     }
@@ -91,6 +99,8 @@ public class SharedDocumentController {
             @Parameter(description = "Shared user ID", example = "1")
             Long shardUserId
     ) {
+        log.debug("Document request received: operation=removeDocumentAccess, documentId={}, sharedUserId={}",
+                documentId, shardUserId);
         sharedDocumentService.removeDocumentAccess(documentId, shardUserId);
         return ResponseEntity.noContent().build();
     }
@@ -99,6 +109,7 @@ public class SharedDocumentController {
     @GetMapping("/shared/count/user")
     @Operation(summary = "Shared document count", description = "Get shared document count with user")
     public ResponseEntity<CountResponse> getSharedDocumentWithUserCount() {
+        log.debug("Document request received: operation=getSharedDocumentWithUserCount");
         return ResponseEntity.ok(sharedDocumentService.getSharedDocumentWithUserCount());
     }
 }
