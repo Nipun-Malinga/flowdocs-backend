@@ -54,7 +54,7 @@ public class Document {
             mappedBy = "document",
             cascade = {CascadeType.MERGE, CascadeType.REMOVE},
             orphanRemoval = true,
-            fetch = FetchType.EAGER
+            fetch = FetchType.LAZY
     )
     private Set<SharedDocument> sharedDocuments = new HashSet<>();
 

@@ -1,14 +1,15 @@
 package com.nipun.system.document.base;
 
+import org.jspecify.annotations.NonNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -32,10 +33,10 @@ public interface DocumentRepository extends JpaRepository<Document, Long>, JpaSp
     @Query("select count(d) from Document d where d.owner.id = :userId and d.trashedAt is null and d.favorite = true")
     int countAllFavoriteDocumentByUser(@Param("userId") Long userId);
 
-    Page<Document> findAllByTrashedAtIsNotNullAndOwnerId(Long ownerId, Pageable pageable);
-
     int countAllByTrashedAtIsNotNullAndOwnerId(Long ownerId);
 
-    @Query("select d from Document d where d.folder.publicId = :publicId and d.owner.id = :ownerId and d.trashedAt is null")
-    List<Document> findByFolderPublicIdAndOwnerId(@Param("publicId") UUID publicId, @Param("ownerId") Long ownerId);
+    @NonNull
+    @Override
+    @EntityGraph(attributePaths = {"owner", "sharedDocuments", "branches"})
+    Page<Document> findAll(Specification<Document> spec, @NonNull Pageable pageable);
 }
