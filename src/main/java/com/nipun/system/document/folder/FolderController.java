@@ -4,27 +4,36 @@ import com.nipun.system.document.base.dtos.DocumentFilter;
 import com.nipun.system.document.base.dtos.DocumentResponse;
 import com.nipun.system.document.folder.dtos.FolderRequest;
 import com.nipun.system.document.folder.dtos.FolderResponse;
+import com.nipun.system.document.folder.dtos.MoveDocumentRequest;
+import com.nipun.system.document.folder.dtos.MoveFolderRequest;
 import com.nipun.system.shared.dtos.PageResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.util.List;
 import java.util.UUID;
 
-@Slf4j
 @RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/documents")
 public class FolderController {
+    private static final Logger log = LoggerFactory.getLogger(FolderController.class);
     public final FolderService folderService;
 
+    @GetMapping("/folders")
+    public ResponseEntity<List<FolderResponse>> getFolders() {
+        return ResponseEntity.ok(folderService.getFolders());
+    }
+
     @PostMapping("/folders")
-    public ResponseEntity<FolderResponse> createSubFolder(
+    public ResponseEntity<FolderResponse> createFolder(
             @RequestBody @Valid FolderRequest request,
             UriComponentsBuilder uriBuilder
     ) {
@@ -82,5 +91,36 @@ public class FolderController {
                 folderId, documentId);
         var documentDto = folderService.addDocumentToFolder(folderId, documentId);
         return ResponseEntity.ok(documentDto);
+    }
+
+    @DeleteMapping("/{documentId}/folders/{folderId}")
+    public ResponseEntity<DocumentResponse> removeDocumentFromFolder(
+            @PathVariable UUID folderId,
+            @PathVariable UUID documentId
+    ) {
+        return ResponseEntity.ok(folderService.removeDocumentFromFolder(folderId, documentId));
+    }
+
+    @PatchMapping("/{documentId}/folders/{folderId}/move")
+    public ResponseEntity<DocumentResponse> moveDocument(
+            @PathVariable UUID folderId,
+            @PathVariable UUID documentId,
+            @RequestBody @Valid MoveDocumentRequest request
+    ) {
+        return ResponseEntity.ok(folderService.moveDocument(folderId, documentId, request.getTargetFolderId()));
+    }
+
+    @PatchMapping("/folders/{folderId}/move")
+    public ResponseEntity<FolderResponse> moveFolder(
+            @PathVariable UUID folderId,
+            @RequestBody @Valid MoveFolderRequest request
+    ) {
+        return ResponseEntity.ok(folderService.moveFolder(folderId, request.getParentFolderId()));
+    }
+
+    @DeleteMapping("/folders/{folderId}")
+    public ResponseEntity<Void> removeFolder(@PathVariable UUID folderId) {
+        folderService.removeFolder(folderId);
+        return ResponseEntity.noContent().build();
     }
 }
