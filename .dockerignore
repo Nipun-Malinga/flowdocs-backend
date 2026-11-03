@@ -1,32 +1,34 @@
-# Maven and Gradle build directories
-target
-build
-out
+# Only Maven inputs belong in the production build context.
+**
+!pom.xml
+!mvnw
+!.mvn/
+!.mvn/**
+!src/
+!src/**
 
-# Maven wrapper files you don't need in the image
-!.mvn/wrapper/maven-wrapper.jar  # keep wrapper jar if needed
-
-# Gradle wrapper & caches
-.gradle
-
-# Logs
-*.log
-
-# OS / editor files
-.DS_Store
-.vscode
-.idea
-*.iml
-
-# Environment files
-.env
-.env.*
-
-# Test outputs
-test-output
-surefire-reports
-failsafe-reports
-
-# Docker orchestration
-docker/compose*.yml
-taskfile.yml
+# Container packaging skips tests; run checks separately with Maven.
+src/test/
+**/.git/
+**/.agent/
+**/.agents/
+**/.codex/
+**/AGENTS.md
+**/CLAUDE.md
+**/.idea/
+**/.vscode/
+**/.aws/
+**/.env
+**/.env.*
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+**/target/
+**/*.class
+**/*.log
+**/*.hprof
+**/*.jfr
+**/.DS_Store

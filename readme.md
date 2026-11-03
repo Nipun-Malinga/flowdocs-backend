@@ -64,9 +64,10 @@ src/main/resources
 
 docker
 ├── compose.yml       # Shared services, networks, and volumes
-├── compose.dev.yml   # Development overrides
-├── compose.prod.yml  # Production overrides
-└── Dockerfile        # Development and production build stages
+├── compose.dev.yml   # Development overrides and optional server container
+├── compose.prod.yml  # Production overrides and isolated project
+├── Dockerfile.dev    # Maven wrapper, source mount, and remote debugging
+└── Dockerfile.prod   # Cached Maven build and layered, non-root JRE image
 
 taskfile.yml          # Docker Compose tasks
 ```
@@ -75,10 +76,14 @@ taskfile.yml          # Docker Compose tasks
 
 ## Requirements
 
-- Docker & Docker Compose
+- Docker with BuildKit & Docker Compose 2.32+ (for source watch/restart)
 - Task (go-task) for the commands below
 - JDK 24+
 - Maven 3.9+ (or use `./mvnw`)
+
+Containers use Eclipse Temurin 25; Maven still compiles for Java 24 as configured in `pom.xml`.
+Container startup and image packaging skip test compilation and execution. Run tests separately
+with `./mvnw test` before releasing.
 
 ---
 
@@ -103,6 +108,18 @@ This will:
 - Start Redis 8.2.1 (6379)
 
 Spring profile: `dev` (see `SPRING_PROFILES_ACTIVE` in `docker/compose.dev.yml`).
+All published development ports bind to `127.0.0.1`. Attach a Java debugger to `localhost:5005`.
+The source tree is mounted at `/workspace`; named volumes cache Maven downloads and container
+build output separately from the host's `target` directory. The first startup downloads dependencies.
+
+For automatic restart and recompilation when files under `src/main` change:
+
+```bash
+task dev:up:watch
+```
+
+Use `task dev:watch` to watch an already running server. After changing `pom.xml` or `.mvn`,
+restart with `task dev:restart` so Maven picks up the changes.
 
 2) Stop
 
@@ -110,14 +127,14 @@ Spring profile: `dev` (see `SPRING_PROFILES_ACTIVE` in `docker/compose.dev.yml`)
 task dev:down
 ```
 
-Use `task dev:delete` to stop development services and delete their data volumes.
+Use `task dev:delete` to stop development services and delete data, Maven cache, and build volumes.
 
 ### B. Run app locally with Dockerized MySQL/Redis
 
 1) Start infra only
 
 ```bash
-docker compose -f docker/compose.yml -f docker/compose.dev.yml up -d mysql redis
+docker compose --env-file .env -f docker/compose.yml -f docker/compose.dev.yml up -d
 ```
 
 2) Export environment for local run
@@ -137,6 +154,8 @@ export REDIS_PORT=6379
 ```
 
 The `dev` profile can also start MySQL and Redis through Spring Boot's Docker Compose integration.
+The server belongs to the optional `container` Compose profile, which Task enables for the
+all-in-Docker workflow. Without that profile, Compose starts only infrastructure.
 
 ### Build a jar and run
 
@@ -149,9 +168,12 @@ Set the required production environment variables before running the jar directl
 
 ### Production (example)
 
-- Dockerfile: `docker/Dockerfile` (`production` stage)
+- Dockerfile: `docker/Dockerfile.prod` (cached Maven build, Spring Boot layers, and non-root runtime)
 - Compose: `docker/compose.yml` with `docker/compose.prod.yml`
 - Environment: copy `.env.prod.example` to `.env.prod` and fill in the production values
+- Set a nonempty `REDIS_PASSWORD`; Compose requires it and configures both Redis and Spring Boot
+- MySQL and Redis stay on the Docker network without published production ports
+- The API binds to `127.0.0.1:8080`; place a reverse proxy with HTTPS in front of it
 
 Example (adjust to your registry and env):
 
@@ -162,8 +184,19 @@ task prod:up
 
 Stop production services with `task prod:down`. Use `task --list` to see all tasks.
 
-Both environments use the `document-management-system` Compose project and its existing data volumes.
-Run one environment at a time.
+Development uses the existing `document-management-system` Compose project and data volumes.
+Production uses `document-management-system-prod` with its own networks and volumes. Existing
+production data stored under the old shared project must be backed up and migrated before switching.
+Both server containers publish host port 8080, so run one server environment at a time on the same host.
+
+Task explicitly loads `.env` or `.env.prod` for Compose interpolation. When running production Compose
+directly, use `docker compose --env-file .env.prod -f docker/compose.yml -f docker/compose.prod.yml`.
+Validate with `task dev:config` or `task prod:config`, inspect status with `task dev:ps` or
+`task prod:ps`, and follow server output with `task dev:logs` or `task prod:logs`.
+
+Development memory limits total 4352 MiB including the server. Production limits total 2816 MiB.
+The development Maven JVM is capped at 512 MiB and the application heap at 1536 MiB; the production
+JVM heap uses at most 60% of its 1024 MiB container limit.
 
 ### Spring Profiles
 
@@ -193,6 +226,7 @@ Defined/used in `src/main/resources/application*.yml` and compose files:
 | `MYSQL_ROOT_PASSWORD`          | optional | Used by MySQL container initialization                   |
 | `REDIS_HOST`                   | optional | Defaults to `localhost`; set to `redis` inside Docker    |
 | `REDIS_PORT`                   | optional | Defaults to `6379`                                       |
+| `REDIS_PASSWORD`               | prod     | Required in production for Redis authentication          |
 | `JWT_SECRET_KEY`               | yes      | Secret for signing JWTs                                  |
 | `JWT_ACCESS_TOKEN_EXPIRATION`  | yes      | Seconds, e.g., `900` for 15 minutes                       |
 | `JWT_REFRESH_TOKEN_EXPIRATION` | yes      | Seconds, e.g., `604800` for 7 days                        |
@@ -263,7 +297,8 @@ TODO: Document specific application destinations and message payloads.
 
 - Start everything (dev): `task dev:up`
 - Stop development: `task dev:down`
-- Start only DB/Cache: `docker compose -f docker/compose.yml -f docker/compose.dev.yml up -d mysql redis`
+- Start only DB/Cache: `docker compose --env-file .env -f docker/compose.yml -f docker/compose.dev.yml up -d`
+- Watch and restart the development server: `task dev:up:watch`
 - Build and start production: `task prod:build`, then `task prod:up`
 - Run app locally: `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev`
 - Run tests: `./mvnw test`

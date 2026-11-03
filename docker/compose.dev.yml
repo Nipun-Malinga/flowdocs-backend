@@ -1,22 +1,47 @@
 services:
   server:
     image: doc-server-dev:latest
+    profiles:
+      - container
     build:
-      target: development
+      dockerfile: docker/Dockerfile.dev
+    init: true
+    working_dir: /workspace
     env_file:
       - ../.env
     environment:
       SPRING_PROFILES_ACTIVE: dev
+      MAVEN_OPTS: "-Xmx512m"
     volumes:
-      - ..:/app
-    command: [ "mvn", "spring-boot:run" ]
+      - type: bind
+        source: ..
+        target: /workspace
+        bind:
+          create_host_path: false
+      - maven_cache_dev:/root/.m2
+      - server_target_dev:/workspace/target
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:5005:5005"
+    develop:
+      watch:
+        - path: ../src/main
+          action: restart
+    mem_limit: 2560m
 
   mysql:
     env_file:
       - ../.env
     ports:
-      - "3307:3306"
+      - "127.0.0.1:3307:3306"
+    mem_limit: 1536m
 
   redis:
+    command: [ "redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction" ]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
+    mem_limit: 256m
+
+volumes:
+  maven_cache_dev:
+  server_target_dev:

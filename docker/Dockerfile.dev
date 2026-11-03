@@ -1,0 +1,8 @@
+FROM eclipse-temurin:25-jdk-jammy
+
+WORKDIR /workspace
+
+EXPOSE 8080 5005
+
+ENTRYPOINT ["sh", "./mvnw", "--batch-mode", "--no-transfer-progress"]
+CMD ["-Dmaven.test.skip=true", "spring-boot:run", "-Dspring-boot.run.jvmArguments=-Xmx1536m -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"]

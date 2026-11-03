@@ -1,19 +1,38 @@
+name: document-management-system-prod
+
 services:
   server:
     image: doc-manager-backend-server:latest
     build:
-      target: production
+      dockerfile: docker/Dockerfile.prod
     env_file:
       - ../.env.prod
     environment:
       SPRING_PROFILES_ACTIVE: prod
-    restart: always
-    deploy:
-      resources:
-        limits:
-          cpus: "1"
-          memory: 1G
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.prod}
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=60.0"
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    mem_limit: 1024m
+    cpus: "1.25"
 
   mysql:
     env_file:
       - ../.env.prod
+    mem_limit: 1536m
+    cpus: "1.0"
+
+  redis:
+    env_file:
+      - ../.env.prod
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.prod}
+    command:
+      - sh
+      - -c
+      - exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes --maxmemory 128mb --maxmemory-policy noeviction
+    healthcheck:
+      test: [ "CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping" ]
+    mem_limit: 256m
+    cpus: "0.25"

@@ -4,7 +4,6 @@ services:
   server:
     build:
       context: ..
-      dockerfile: docker/Dockerfile
     networks:
       - doc-frontend-network
       - doc-backend-network
@@ -15,15 +14,14 @@ services:
         condition: service_healthy
     environment:
       MYSQL_HOST: mysql
-      MYSQL_PORT: 3306
+      MYSQL_PORT: "3306"
       REDIS_HOST: redis
-      REDIS_PORT: 6379
-      SPRING_DOCKER_COMPOSE_ENABLED: false
-    ports:
-      - "8080:8080"
+      REDIS_PORT: "6379"
+      SPRING_DOCKER_COMPOSE_ENABLED: "false"
 
   mysql:
     image: mysql:8.0.44-debian
+    restart: unless-stopped
     networks:
       - doc-backend-network
     healthcheck:
@@ -37,6 +35,7 @@ services:
 
   redis:
     image: redis:8.2.1
+    restart: unless-stopped
     networks:
       - doc-backend-network
     healthcheck:
@@ -49,9 +48,7 @@ services:
 
 networks:
   doc-backend-network:
-    name: doc-backend-network
   doc-frontend-network:
-    name: doc-frontend-network
 
 volumes:
   mysql_data:

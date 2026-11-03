@@ -35,3 +35,7 @@ build/
 ### Development ###
 .env
 .env.prod
+
+### Other ###
+.postman
+postman

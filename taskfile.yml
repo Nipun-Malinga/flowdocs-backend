@@ -1,26 +1,144 @@
 version: '3'
 
+vars:
+  DEV_COMPOSE: docker compose --env-file .env -f docker/compose.yml -f docker/compose.dev.yml --profile container
+  PROD_COMPOSE: docker compose --env-file .env.prod -f docker/compose.yml -f docker/compose.prod.yml
+
 tasks:
+  default:
+    desc: List available tasks
+    cmd: task --list
+
+  dev:build:
+    desc: Build Development Images
+    cmd: '{{.DEV_COMPOSE}} build'
+
   dev:up:
     desc: Run Development Environment
-    cmd: docker compose -f docker/compose.yml -f docker/compose.dev.yml up --build -d
+    cmd: '{{.DEV_COMPOSE}} up --build -d'
+
+  dev:up:watch:
+    desc: Start Development Environment With Server Watch
+    cmd: '{{.DEV_COMPOSE}} up --build --watch server'
+    interactive: true
 
   dev:down:
     desc: Shut Down The Development Environment
-    cmd: docker compose -f docker/compose.yml -f docker/compose.dev.yml down
+    cmd: '{{.DEV_COMPOSE}} down'
+
+  dev:start:
+    desc: Start Stopped Development Containers
+    cmd: '{{.DEV_COMPOSE}} start'
+
+  dev:stop:
+    desc: Stop Development Containers
+    cmd: '{{.DEV_COMPOSE}} stop'
+
+  dev:restart:
+    desc: Restart Development Containers
+    cmd: '{{.DEV_COMPOSE}} restart'
+
+  dev:rebuild:
+    desc: Rebuild And Recreate Development Containers
+    cmd: '{{.DEV_COMPOSE}} up --build --force-recreate -d'
 
   dev:delete:
     desc: Delete Development Environment Including Volumes
-    cmd: docker compose -f docker/compose.yml -f docker/compose.dev.yml down --volumes
+    prompt: This will delete development data, Maven cache and build volumes. Continue?
+    cmd: '{{.DEV_COMPOSE}} down --volumes'
+
+  dev:logs:
+    desc: Follow Development Server Logs
+    cmd: '{{.DEV_COMPOSE}} logs -f server'
+
+  dev:logs:all:
+    desc: Follow All Development Service Logs
+    cmd: '{{.DEV_COMPOSE}} logs -f --tail=100'
+
+  dev:ps:
+    desc: Show Development Container Status
+    cmd: '{{.DEV_COMPOSE}} ps'
+
+  dev:shell:
+    desc: Open Development Server Shell
+    cmd: '{{.DEV_COMPOSE}} exec server sh'
+    interactive: true
+
+  dev:stats:
+    desc: Show Development Resource Usage
+    cmd: '{{.DEV_COMPOSE}} stats'
+
+  dev:config:
+    desc: Validate Development Compose Configuration
+    cmd: '{{.DEV_COMPOSE}} config --quiet'
+
+  dev:watch:
+    desc: Watch The Running Development Server
+    cmd: '{{.DEV_COMPOSE}} watch --no-up server'
+    interactive: true
 
   prod:build:
     desc: Build Production Environment
-    cmd: docker compose -f docker/compose.yml -f docker/compose.prod.yml build
+    cmd: '{{.PROD_COMPOSE}} build'
+
+  prod:build:image:
+    desc: Build Standalone Production Image
+    cmd: docker build -t doc-manager-backend-server:latest -f docker/Dockerfile.prod .
 
   prod:up:
     desc: Run Production Environment
-    cmd: docker compose -f docker/compose.yml -f docker/compose.prod.yml up -d
+    cmd: '{{.PROD_COMPOSE}} up --build -d'
 
   prod:down:
     desc: Shut Down The Production Environment
-    cmd: docker compose -f docker/compose.yml -f docker/compose.prod.yml down
+    cmd: '{{.PROD_COMPOSE}} down'
+
+  prod:start:
+    desc: Start Stopped Production Containers
+    cmd: '{{.PROD_COMPOSE}} start'
+
+  prod:stop:
+    desc: Stop Production Containers
+    cmd: '{{.PROD_COMPOSE}} stop'
+
+  prod:restart:
+    desc: Restart Production Containers
+    cmd: '{{.PROD_COMPOSE}} restart'
+
+  prod:rebuild:
+    desc: Rebuild And Recreate Production Containers
+    cmd: '{{.PROD_COMPOSE}} up --build --force-recreate -d'
+
+  prod:delete:
+    desc: Delete Production Environment Including Volumes
+    prompt: This will delete production database and Redis data. Continue?
+    cmd: '{{.PROD_COMPOSE}} down --volumes'
+
+  prod:logs:
+    desc: Follow Production Server Logs
+    cmd: '{{.PROD_COMPOSE}} logs -f server'
+
+  prod:logs:all:
+    desc: Follow All Production Service Logs
+    cmd: '{{.PROD_COMPOSE}} logs -f --tail=100'
+
+  prod:ps:
+    desc: Show Production Container Status
+    cmd: '{{.PROD_COMPOSE}} ps'
+
+  prod:shell:
+    desc: Open Production Server Shell
+    cmd: '{{.PROD_COMPOSE}} exec server sh'
+    interactive: true
+
+  prod:stats:
+    desc: Show Production Resource Usage
+    cmd: '{{.PROD_COMPOSE}} stats'
+
+  prod:config:
+    desc: Validate Production Compose Configuration
+    cmd: '{{.PROD_COMPOSE}} config --quiet'
+
+  prod:pull:
+    desc: Pull Production Service Images
+    cmd: '{{.PROD_COMPOSE}} pull'
