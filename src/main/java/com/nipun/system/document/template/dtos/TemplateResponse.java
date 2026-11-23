@@ -13,4 +13,7 @@ public class TemplateResponse {
     private String title;
 
     private String template;
+
+    /** {@code true} when the template is owned by the current user, {@code false} for system templates. */
+    private boolean personal;
 }

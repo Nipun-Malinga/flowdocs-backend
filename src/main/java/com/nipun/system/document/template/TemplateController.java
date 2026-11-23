@@ -83,4 +83,40 @@ public class TemplateController {
         templateService.deleteTemplate(templateId);
         return ResponseEntity.noContent().build();
     }
+
+    @RateLimiter(name = "globalLimiter")
+    @PostMapping("/me")
+    public ResponseEntity<TemplateResponse> createPersonalTemplate(
+            @RequestBody @Valid TemplateRequest request,
+            UriComponentsBuilder uriBuilder
+    ) {
+        log.debug("Document request received: operation=createPersonalTemplate");
+        var template = templateService.createPersonalTemplate(request);
+
+        var uri = uriBuilder
+                .path("/api/documents/templates/{templateId}")
+                .buildAndExpand(template.getId())
+                .toUri();
+        return ResponseEntity.created(uri).body(template);
+    }
+
+    @RateLimiter(name = "globalLimiter")
+    @PatchMapping("/me/{templateId}")
+    public ResponseEntity<TemplateResponse> updatePersonalTemplate(
+            @PathVariable(name = "templateId") long templateId,
+            @RequestBody @Valid TemplateRequest request
+    ) {
+        log.debug("Document request received: operation=updatePersonalTemplate, templateId={}", templateId);
+        return ResponseEntity.ok(templateService.updatePersonalTemplate(templateId, request));
+    }
+
+    @RateLimiter(name = "globalLimiter")
+    @DeleteMapping("/me/{templateId}")
+    public ResponseEntity<Void> deletePersonalTemplate(
+            @PathVariable(name = "templateId") long templateId
+    ) {
+        log.debug("Document request received: operation=deletePersonalTemplate, templateId={}", templateId);
+        templateService.deletePersonalTemplate(templateId);
+        return ResponseEntity.noContent().build();
+    }
 }

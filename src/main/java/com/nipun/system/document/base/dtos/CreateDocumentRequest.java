@@ -24,5 +24,6 @@ public class CreateDocumentRequest {
     @Schema(description = "Status type", examples = {"PUBLIC", "PRIVATE"})
     private Status status;
 
-    private long templateId;
+    @Schema(description = "Id of a system template or one of your personal templates. Omit to start from the Empty Document template", example = "1")
+    private Long templateId;
 }

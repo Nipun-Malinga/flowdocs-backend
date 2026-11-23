@@ -75,7 +75,7 @@ class DocumentServiceTest {
         this.testCreateDocumentRequest = new CreateDocumentRequest();
         this.testCreateDocumentRequest.setTitle("New Document");
         this.testCreateDocumentRequest.setStatus(Status.PRIVATE);
-        this.testCreateDocumentRequest.setTemplateId(1);
+        this.testCreateDocumentRequest.setTemplateId(1L);
 
         this.testDocumentResponse = new DocumentResponse();
         this.testDocumentResponse.setId(testDocumentId);
@@ -131,7 +131,7 @@ class DocumentServiceTest {
                         .thenReturn(testDocument);
 
                 when(userRepository.findById(testUserId)).thenReturn(Optional.of(testUser));
-                when(templateRepository.findById(testCreateDocumentRequest.getTemplateId()))
+                when(templateRepository.findVisibleById(testCreateDocumentRequest.getTemplateId(), testUserId))
                         .thenReturn(Optional.of(testTemplate));
                 when(documentRepository.save(any(Document.class))).thenReturn(testDocument);
                 when(documentMapper.toDto(testDocument)).thenReturn(testDocumentResponse);
@@ -152,13 +152,64 @@ class DocumentServiceTest {
             try (MockedStatic<UserIdUtils> mockedUtils = mockStatic(UserIdUtils.class)) {
                 mockedUtils.when(UserIdUtils::getUserIdFromContext).thenReturn(testUserId);
                 when(userRepository.findById(testUserId)).thenReturn(Optional.of(testUser));
-                when(templateRepository.findById(testCreateDocumentRequest.getTemplateId()))
+                when(templateRepository.findVisibleById(testCreateDocumentRequest.getTemplateId(), testUserId))
                         .thenReturn(Optional.empty());
 
                 assertThatThrownBy(() -> documentService.createDocument(testCreateDocumentRequest))
                         .isInstanceOf(TemplateNotFoundException.class);
 
                 verify(documentRepository, never()).save(any(Document.class));
+            }
+        }
+
+        @Test
+        @DisplayName("Should fall back to the Empty Document template when templateId is omitted")
+        void shouldUseEmptyDocumentTemplateWhenTemplateIdIsNull() {
+            testCreateDocumentRequest.setTemplateId(null);
+            var emptyTemplate = Template.emptyDocument();
+
+            try (MockedStatic<UserIdUtils> mockedUtils = mockStatic(UserIdUtils.class);
+                 MockedStatic<DocumentFactory> mockedFactory = mockStatic(DocumentFactory.class)) {
+
+                mockedUtils.when(UserIdUtils::getUserIdFromContext).thenReturn(testUserId);
+                mockedFactory.when(() -> DocumentFactory.createNewDocument(
+                                any(User.class), anyString(), any(Status.class), eq(emptyTemplate)))
+                        .thenReturn(testDocument);
+
+                when(userRepository.findById(testUserId)).thenReturn(Optional.of(testUser));
+                when(templateRepository.findFirstByTitleAndOwnerIsNullOrderByIdAsc(Template.EMPTY_DOCUMENT_TITLE))
+                        .thenReturn(Optional.of(emptyTemplate));
+                when(documentRepository.save(any(Document.class))).thenReturn(testDocument);
+                when(documentMapper.toDto(testDocument)).thenReturn(testDocumentResponse);
+
+                DocumentResponse result = documentService.createDocument(testCreateDocumentRequest);
+
+                assertThat(result).isNotNull();
+                verify(templateRepository, never()).findVisibleById(anyLong(), any());
+            }
+        }
+
+        @Test
+        @DisplayName("Should use in-memory empty template when the seeded one is missing")
+        void shouldUseInMemoryEmptyTemplateWhenSeedMissing() {
+            testCreateDocumentRequest.setTemplateId(null);
+
+            try (MockedStatic<UserIdUtils> mockedUtils = mockStatic(UserIdUtils.class);
+                 MockedStatic<DocumentFactory> mockedFactory = mockStatic(DocumentFactory.class)) {
+
+                mockedUtils.when(UserIdUtils::getUserIdFromContext).thenReturn(testUserId);
+                mockedFactory.when(() -> DocumentFactory.createNewDocument(
+                                any(User.class), anyString(), any(Status.class),
+                                argThat(t -> Template.EMPTY_DOCUMENT_CONTENT.equals(t.getTemplate()))))
+                        .thenReturn(testDocument);
+
+                when(userRepository.findById(testUserId)).thenReturn(Optional.of(testUser));
+                when(templateRepository.findFirstByTitleAndOwnerIsNullOrderByIdAsc(Template.EMPTY_DOCUMENT_TITLE))
+                        .thenReturn(Optional.empty());
+                when(documentRepository.save(any(Document.class))).thenReturn(testDocument);
+                when(documentMapper.toDto(testDocument)).thenReturn(testDocumentResponse);
+
+                assertThat(documentService.createDocument(testCreateDocumentRequest)).isNotNull();
             }
         }
     }

@@ -8,6 +8,7 @@ import com.nipun.system.document.base.exceptions.DocumentNotFoundException;
 import com.nipun.system.document.base.specification.DocumentSpecification;
 import com.nipun.system.document.permission.PermissionUtils;
 import com.nipun.system.document.permission.exceptions.UnauthorizedDocumentException;
+import com.nipun.system.document.template.Template;
 import com.nipun.system.document.template.TemplateRepository;
 import com.nipun.system.document.template.exceptions.TemplateNotFoundException;
 import com.nipun.system.shared.dtos.CountResponse;
@@ -45,9 +46,7 @@ public class DocumentService {
 
         var user = userRepository.findById(userId).orElseThrow();
 
-        var template = templateRepository
-                .findById(request.getTemplateId())
-                .orElseThrow(TemplateNotFoundException::new);
+        var template = resolveTemplate(request.getTemplateId(), userId);
 
         var document = DocumentFactory
                 .createNewDocument(user, request.getTitle(), request.getStatus(), template);
@@ -159,5 +158,20 @@ public class DocumentService {
         var userId = UserIdUtils.getUserIdFromContext();
         log.debug("Document operation started: operation=getDocumentFavoriteCount, userId={}", userId);
         return new CountResponse(documentRepository.countAllFavoriteDocumentByUser(userId));
+    }
+
+    /**
+     * Resolves the template a new document is built from. Users may only use system templates
+     * or their own personal templates. A {@code null} id falls back to the seeded "Empty Document"
+     * system template, or an in-memory equivalent if that row was removed.
+     */
+    private Template resolveTemplate(Long templateId, Long userId) {
+        if (templateId == null) {
+            return templateRepository
+                    .findFirstByTitleAndOwnerIsNullOrderByIdAsc(Template.EMPTY_DOCUMENT_TITLE)
+                    .orElseGet(Template::emptyDocument);
+        }
+        return templateRepository.findVisibleById(templateId, userId)
+                .orElseThrow(TemplateNotFoundException::new);
     }
 }
