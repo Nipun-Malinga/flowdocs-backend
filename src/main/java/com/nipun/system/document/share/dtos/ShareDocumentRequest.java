@@ -14,7 +14,7 @@ public class ShareDocumentRequest {
     private Long userId;
 
     @NotNull(message = "Permission can't be a null")
-    @Schema(description = "Permission type", examples = {"READ_ONLY", "READ_WRITE"})
+    @Schema(description = "Permission type. Only READ_ONLY and READ_WRITE can be granted", examples = {"READ_ONLY", "READ_WRITE"})
     private Permission permission;
 
 }

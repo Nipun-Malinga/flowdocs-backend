@@ -28,14 +28,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 @Slf4j
 @RequiredArgsConstructor
 @Service
 public class SharedDocumentService {
+    /** Access levels an owner may grant; UNAUTHORIZED and ADMIN are computed, never stored on a share. */
+    private static final Set<Permission> GRANTABLE_PERMISSIONS = EnumSet.of(Permission.READ_ONLY, Permission.READ_WRITE);
+
     private final DocumentRepository documentRepository;
     private final UserRepository userRepository;
     private final SharedDocumentRepository sharedDocumentRepository;
@@ -49,6 +54,13 @@ public class SharedDocumentService {
     public SharedDocumentResponse shareDocument(UUID documentId, ShareDocumentRequest request) {
         var userId = UserIdUtils.getUserIdFromContext();
         log.debug("Document operation started: operation=shareDocument, userId={}, documentId={}", userId, documentId);
+
+        if (!GRANTABLE_PERMISSIONS.contains(request.getPermission())) {
+            log.warn("Document operation rejected: operation=shareDocument, "
+                    + "reason=IllegalArgumentException, documentId={}, userId={}, permission={}",
+                    documentId, userId, request.getPermission());
+            throw new IllegalArgumentException("Permission must be READ_ONLY or READ_WRITE.");
+        }
 
         var document = documentRepository
                 .findByPublicIdAndOwnerId(documentId, userId)
