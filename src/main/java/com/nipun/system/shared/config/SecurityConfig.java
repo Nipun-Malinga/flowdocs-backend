@@ -1,13 +1,16 @@
 package com.nipun.system.shared.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nipun.system.document.crdt.InternalSecretFilter;
 import com.nipun.system.shared.filters.JwtAuthenticationFilter;
 import com.nipun.system.user.UserDetailsServiceImpl;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.AllArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -41,6 +44,28 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final ObjectMapper objectMapper;
 
+    /**
+     * Service-to-service chain for the CRDT server: only the shared-secret filter applies,
+     * so user JWTs, CORS and sessions never interact with internal requests.
+     */
+    @Bean
+    @Order(1)
+    public SecurityFilterChain internalSecurityFilterChain(
+            HttpSecurity http, @Value("${crdt.internal-secret}") String internalSecret
+    ) throws Exception {
+        return http
+                .securityMatcher("/api/internal/**")
+                .sessionManagement(c -> c.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .csrf(AbstractHttpConfigurer::disable)
+                .cors(AbstractHttpConfigurer::disable)
+                .authorizeHttpRequests(requests -> requests.anyRequest().hasRole(InternalSecretFilter.ROLE))
+                .addFilterBefore(new InternalSecretFilter(internalSecret), UsernamePasswordAuthenticationFilter.class)
+                .exceptionHandling(config -> config.authenticationEntryPoint(
+                        (request, response, _) -> writeProblemDetail(request, response, HttpStatus.UNAUTHORIZED,
+                                "Authentication is required to access this resource.")))
+                .build();
+    }
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
@@ -55,7 +80,6 @@ public class SecurityConfig {
                                         "/swagger-ui/**",
                                         "/swagger-ui.html"
                                 ).permitAll()
-                                .requestMatchers("/gs-guide-websocket/**").permitAll()
                                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                                 .requestMatchers(HttpMethod.POST, "/api/auth/refresh").permitAll()
                                 .requestMatchers(HttpMethod.POST, "/api/users/register").permitAll()

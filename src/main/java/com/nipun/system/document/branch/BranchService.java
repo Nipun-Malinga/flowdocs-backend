@@ -7,6 +7,7 @@ import com.nipun.system.document.base.exceptions.DocumentNotFoundException;
 import com.nipun.system.document.branch.dtos.BranchFilter;
 import com.nipun.system.document.branch.dtos.BranchResponse;
 import com.nipun.system.document.branch.exceptions.BranchNotFoundException;
+import com.nipun.system.document.branch.exceptions.CollaborativeDocumentException;
 import com.nipun.system.document.branch.exceptions.BranchTitleAlreadyExistsException;
 import com.nipun.system.document.branch.specification.BranchSpecification;
 import com.nipun.system.document.diff.DiffUtils;
@@ -26,7 +27,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Slf4j
@@ -189,15 +189,18 @@ public class BranchService {
 
         PermissionUtils.checkUserCanWrite(userId, document);
 
+        if (document.isSharedDocument()) {
+            log.warn("Document operation rejected: operation=updateBranchContent, "
+                    + "reason=CollaborativeDocumentException, documentId={}, branchId={}, userId={}",
+                    documentId, branchId, userId);
+            throw new CollaborativeDocumentException();
+        }
+
         var branch = branchRepository
                 .findByPublicIdAndDocumentId(branchId, document.getId())
                 .orElseThrow(BranchNotFoundException::new);
 
-        branch.setBranchContent(content);
-        // Content is a separate entity; dirty both parents so @UpdateTimestamp runs.
-        var updatedAt = LocalDateTime.now();
-        branch.setUpdatedAt(updatedAt);
-        document.setUpdatedAt(updatedAt);
+        branch.replaceContent(content);
 
         branchRepository.save(branch);
         log.info("Branch content updated: documentId={}, branchId={}, userId={}", documentId, branchId, userId);
@@ -259,11 +262,7 @@ public class BranchService {
                 .findByPublicIdAndDocumentId(mergeBranchId, document.getId())
                 .orElseThrow(BranchNotFoundException::new);
 
-        baseBranch.setBranchContent(mergeBranch.getBranchContent());
-        // Content is a separate entity; dirty both parents so @UpdateTimestamp runs.
-        var updatedAt = LocalDateTime.now();
-        baseBranch.setUpdatedAt(updatedAt);
-        document.setUpdatedAt(updatedAt);
+        baseBranch.replaceContent(mergeBranch.getBranchContent());
 
         branchRepository.save(baseBranch);
         log.info("Branches merged: documentId={}, targetBranchId={}, sourceBranchId={}, userId={}",

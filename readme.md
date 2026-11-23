@@ -1,9 +1,9 @@
 # Document Management System (DMS)
 
-Backend service for managing documents, branches, versions, permissions, and real‑time collaboration.
+Backend service for managing documents, branches, versions, permissions, and collaboration.
 
-Built with Spring Boot, secured by Spring Security (JWT), backed by MySQL, cached with Redis, containerized with Docker,
-and supporting real‑time updates over WebSockets.
+Built with Spring Boot, secured by Spring Security (JWT), backed by MySQL, cached with Redis, containerized with Docker.
+STOMP/WebSocket updates and online presence are currently removed and will be re-added later.
 
 ---
 
@@ -11,7 +11,6 @@ and supporting real‑time updates over WebSockets.
 
 - Documents with branching and version history
 - Permission model with read/write access checks
-- Real‑time user presence and updates over STOMP/WebSockets
 - Flyway database migrations
 - OpenAPI/Swagger UI
 - Caching and basic rate limiting
@@ -21,7 +20,7 @@ and supporting real‑time updates over WebSockets.
 ## Tech Stack
 
 - Language/runtime: Java 24
-- Frameworks: Spring Boot 3.5.x (Web, Data JPA, Security, WebSocket, Actuator)
+- Frameworks: Spring Boot 3.5.x (Web, Data JPA, Security, Actuator)
 - Database: MySQL 8
 - Cache: Redis
 - Migrations: Flyway
@@ -51,10 +50,9 @@ src/main/java/com/nipun/system
 │   ├── permission/  # Access control and permission rules
 │   └── ...
 ├── shared/
-│   ├── config/      # Security, Redis, WebSockets, OpenAPI
+│   ├── config/      # Security, Redis, OpenAPI
 │   ├── exceptions/  # Global exception handlers
 │   └── utils/       # Common utilities
-└── user/websocket   # Presence, listeners, services
 
 src/main/resources
 ├── application.yml       # Shared Spring configuration
@@ -245,27 +243,6 @@ calling the API from another origin must use `credentials: "include"` (fetch) or
 local HTTP; production uses secure cookies and requires HTTPS. Tokens issued before the signed
 `token_type` claim was introduced require logging in again. Refresh returns a JSON `error` with
 status 401 when its cookie is missing or its token is invalid or expired.
-
----
-
-## WebSockets
-
-- STOMP over WebSocket
-- Handshake endpoint (from `WebSocketConfig`):
-
-```
-/gs-guide-websocket
-```
-
-- Broker destinations enabled: `/document`, `/queue/`, `/user/`
-- Application destination prefix: `/app`
-
-Examples:
-
-- Subscribe: `/document/{some-topic}` or `/user/{userId}/status`
-- Send: `/app/{mapping}` (depends on controller mappings)
-
-TODO: Document specific application destinations and message payloads.
 
 ---
 

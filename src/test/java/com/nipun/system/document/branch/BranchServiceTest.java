@@ -8,11 +8,13 @@ import com.nipun.system.document.base.exceptions.DocumentNotFoundException;
 import com.nipun.system.document.branch.dtos.BranchResponse;
 import com.nipun.system.document.branch.exceptions.BranchNotFoundException;
 import com.nipun.system.document.branch.exceptions.BranchTitleAlreadyExistsException;
+import com.nipun.system.document.branch.exceptions.CollaborativeDocumentException;
 import com.nipun.system.document.content.Content;
 import com.nipun.system.document.diff.DiffUtils;
 import com.nipun.system.document.diff.dtos.DiffResponse;
 import com.nipun.system.document.permission.PermissionUtils;
 import com.nipun.system.document.permission.exceptions.UnauthorizedDocumentException;
+import com.nipun.system.document.share.SharedDocument;
 import com.nipun.system.shared.dtos.CountResponse;
 import com.nipun.system.shared.dtos.PaginatedData;
 import com.nipun.system.shared.utils.UserIdUtils;
@@ -103,6 +105,7 @@ class BranchServiceTest {
         this.testBranch.setPublicId(testBranchId);
         this.testBranch.setBranchName("Test Branch");
         this.testBranch.setContent(testContent);
+        this.testBranch.setDocument(testDocument);
         this.testBranch.setStatus(Status.PRIVATE);
 
         this.testMergeBranch = new Branch();
@@ -110,6 +113,7 @@ class BranchServiceTest {
         this.testMergeBranch.setPublicId(testMergeBranchId);
         this.testMergeBranch.setBranchName("Merge Branch");
         this.testMergeBranch.setContent(testContent);
+        this.testMergeBranch.setDocument(testDocument);
         this.testMergeBranch.setBranchContent("Merge Content");
         this.testMergeBranch.setStatus(Status.PRIVATE);
 
@@ -486,6 +490,30 @@ class BranchServiceTest {
                 assertThat(testBranch.getBranchContent()).isEqualTo(newContent);
 
                 verify(branchRepository).save(testBranch);
+            }
+        }
+        @Test
+        @DisplayName("Should reject REST content updates on shared (collaborative) documents")
+        void shouldRejectUpdateOnSharedDocument() {
+            try (MockedStatic<UserIdUtils> mockedUserIdUtils = mockStatic(UserIdUtils.class);
+                 MockedStatic<PermissionUtils> mockedPermissionUtils = mockStatic(PermissionUtils.class)) {
+
+                mockedUserIdUtils.when(UserIdUtils::getUserIdFromContext)
+                        .thenReturn(testUserId);
+
+                when(documentRepository.findByPublicId(testDocumentId))
+                        .thenReturn(Optional.of(testDocument));
+
+                mockedPermissionUtils.when(() ->
+                        PermissionUtils.checkUserCanWrite(testUserId, testDocument)
+                ).thenAnswer(_ -> null);
+
+                testDocument.addSharedDocument(new SharedDocument());
+
+                assertThatThrownBy(() -> branchService.updateBranchContent(testDocumentId, testBranchId, "x"))
+                        .isInstanceOf(CollaborativeDocumentException.class);
+
+                verify(branchRepository, never()).save(any());
             }
         }
     }

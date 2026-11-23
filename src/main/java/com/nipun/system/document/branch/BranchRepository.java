@@ -18,6 +18,11 @@ public interface BranchRepository extends JpaRepository<Branch, Long>, JpaSpecif
     @EntityGraph(attributePaths = {"content"})
     Optional<Branch> findByPublicIdAndDocumentPublicId(UUID branchId, UUID documentId);
 
+    @EntityGraph(attributePaths = {"content", "document"})
+    @Query("select b from Branch b where b.publicId = :branchId and b.document.publicId = :documentId "
+            + "and b.trashedAt is null and b.document.trashedAt is null")
+    Optional<Branch> findActiveByPublicIds(@Param("documentId") UUID documentId, @Param("branchId") UUID branchId);
+
     Boolean existsByBranchNameAndDocumentId(String branchName, Long documentId);
 
     @EntityGraph(attributePaths = {"document"})

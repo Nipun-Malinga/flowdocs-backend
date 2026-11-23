@@ -27,15 +27,6 @@ security:
     email: ${HEAD_ADMIN_EMAIL}
     password: ${HEAD_ADMIN_PASSWORD}
 
-cache:
-  names:
-    user:
-      websocket:
-        user-connection:
-          users: CONNECTED_USERS_CACHE
-          sessions: CONNECTED_USERS_CACHE
-        cache-ttl: 120
-
 cloud:
   blob-storage:
     azure:
@@ -45,6 +36,9 @@ cloud:
 
 client:
   url: ${CLIENT_URL}
+
+crdt:
+  internal-secret: ${CRDT_INTERNAL_SECRET:}
 
 resilience4j:
   ratelimiter:

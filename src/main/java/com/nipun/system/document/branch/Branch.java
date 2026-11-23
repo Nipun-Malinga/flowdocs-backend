@@ -99,4 +99,15 @@ public class Branch {
     public void setBranchContent(String content) {
         this.content.setContent(content);
     }
+
+    /**
+     * Replaces the branch content and bumps {@code updatedAt} on the branch and its document.
+     * Content is a separate entity, so both parents are dirtied explicitly for recency sorting.
+     */
+    public void replaceContent(String content) {
+        setBranchContent(content);
+        var now = LocalDateTime.now();
+        this.updatedAt = now;
+        this.document.setUpdatedAt(now);
+    }
 }

@@ -116,13 +116,13 @@ class VersionServiceTest {
         testBranch = new Branch();
         testBranch.setId(1L);
         testBranch.setPublicId(testBranchId);
-        testBranch.setDocument(testDocument);
         testBranch.setContent(testContent);
         testBranch.setBranchContent("Content");
 
         testDocument = new Document();
         testDocument.setId(1L);
         testDocument.setPublicId(testDocumentId);
+        testBranch.setDocument(testDocument);
         testDocument.setOwner(testUser);
         testDocument.addBranch(testBranch);
 

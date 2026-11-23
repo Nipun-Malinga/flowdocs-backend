@@ -9,6 +9,7 @@ import com.nipun.system.document.branch.exceptions.BranchTitleAlreadyExistsExcep
 import com.nipun.system.document.diff.exceptions.PatchFailedException;
 import com.nipun.system.document.folder.exceptions.FolderNotFoundException;
 import com.nipun.system.document.permission.exceptions.ReadOnlyDocumentException;
+import com.nipun.system.document.branch.exceptions.CollaborativeDocumentException;
 import com.nipun.system.document.permission.exceptions.UnauthorizedDocumentException;
 import com.nipun.system.document.template.exceptions.TemplateNotFoundException;
 import com.nipun.system.document.trash.exceptions.TrashAlreadyExistsException;
@@ -82,7 +83,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler({
             UsernameAlreadyExistsException.class, EmailAlreadyRegisteredException.class,
-            BranchTitleAlreadyExistsException.class, TrashAlreadyExistsException.class
+            BranchTitleAlreadyExistsException.class, TrashAlreadyExistsException.class,
+            CollaborativeDocumentException.class
     })
     public ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());

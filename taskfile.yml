@@ -9,16 +9,24 @@ tasks:
     desc: List available tasks
     cmd: task --list
 
+  network:create:
+    desc: Create The Shared doc-frontend-network If Missing
+    cmd: docker network create doc-frontend-network
+    status:
+      - docker network inspect doc-frontend-network
+
   dev:build:
     desc: Build Development Images
     cmd: '{{.DEV_COMPOSE}} build'
 
   dev:up:
     desc: Run Development Environment
+    deps: [network:create]
     cmd: '{{.DEV_COMPOSE}} up --build -d'
 
   dev:up:watch:
     desc: Start Development Environment With Server Watch
+    deps: [network:create]
     cmd: '{{.DEV_COMPOSE}} up --build --watch server'
     interactive: true
 
@@ -28,6 +36,7 @@ tasks:
 
   dev:start:
     desc: Start Stopped Development Containers
+    deps: [network:create]
     cmd: '{{.DEV_COMPOSE}} start'
 
   dev:stop:
@@ -36,10 +45,12 @@ tasks:
 
   dev:restart:
     desc: Restart Development Containers
+    deps: [network:create]
     cmd: '{{.DEV_COMPOSE}} restart'
 
   dev:rebuild:
     desc: Rebuild And Recreate Development Containers
+    deps: [network:create]
     cmd: '{{.DEV_COMPOSE}} up --build --force-recreate -d'
 
   dev:delete:
@@ -87,6 +98,7 @@ tasks:
 
   prod:up:
     desc: Run Production Environment
+    deps: [network:create]
     cmd: '{{.PROD_COMPOSE}} up --build -d'
 
   prod:down:
@@ -95,6 +107,7 @@ tasks:
 
   prod:start:
     desc: Start Stopped Production Containers
+    deps: [network:create]
     cmd: '{{.PROD_COMPOSE}} start'
 
   prod:stop:
@@ -103,10 +116,12 @@ tasks:
 
   prod:restart:
     desc: Restart Production Containers
+    deps: [network:create]
     cmd: '{{.PROD_COMPOSE}} restart'
 
   prod:rebuild:
     desc: Rebuild And Recreate Production Containers
+    deps: [network:create]
     cmd: '{{.PROD_COMPOSE}} up --build --force-recreate -d'
 
   prod:delete:

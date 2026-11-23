@@ -7,13 +7,14 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
+    // Comma-separated list of allowed browser origins, e.g. "http://localhost:5173,http://127.0.0.1:5173".
     @Value("${client.url}")
-    private String clientUrl;
+    private String[] clientUrls;
 
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/**")
-                .allowedOrigins(clientUrl)
+                .allowedOrigins(clientUrls)
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE")
                 .allowedHeaders("Content-Type", "Authorization")
                 .allowCredentials(true);

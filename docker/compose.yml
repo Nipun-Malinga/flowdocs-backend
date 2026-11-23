@@ -5,8 +5,10 @@ services:
     build:
       context: ..
     networks:
-      - doc-frontend-network
-      - doc-backend-network
+      doc-frontend-network:
+        aliases:
+          - backend
+      doc-backend-network:
     depends_on:
       mysql:
         condition: service_healthy
@@ -48,7 +50,11 @@ services:
 
 networks:
   doc-backend-network:
+  # Shared across the backend, CRDT server and frontend projects. External so no project
+  # owns it; `task network:create` (run automatically by the up/start tasks) creates it.
   doc-frontend-network:
+    name: doc-frontend-network
+    external: true
 
 volumes:
   mysql_data:
