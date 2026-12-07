@@ -17,12 +17,12 @@ import java.util.UUID;
 @Hidden
 @AllArgsConstructor
 @RestController
-@RequestMapping("/api/internal/crdt/documents/{documentId}/branches/{branchId}")
+@RequestMapping("/api/internal/crdt/documents/{documentId}")
 public class CrdtInternalController {
 
     private final CrdtService crdtService;
 
-    @GetMapping
+    @GetMapping("/branches/{branchId}")
     public ResponseEntity<ContentResponse> getContent(
             @PathVariable UUID documentId,
             @PathVariable UUID branchId
@@ -30,7 +30,7 @@ public class CrdtInternalController {
         return ResponseEntity.ok(crdtService.getContent(documentId, branchId));
     }
 
-    @PutMapping
+    @PutMapping("/branches/{branchId}")
     public ResponseEntity<Void> updateContent(
             @PathVariable UUID documentId,
             @PathVariable UUID branchId,
@@ -38,5 +38,14 @@ public class CrdtInternalController {
     ) {
         crdtService.updateContent(documentId, branchId, request.getContent());
         return ResponseEntity.noContent().build();
+    }
+
+    /** Source content for a collaborative merge of a version into a room. */
+    @GetMapping("/versions/{versionId}")
+    public ResponseEntity<ContentResponse> getVersionContent(
+            @PathVariable UUID documentId,
+            @PathVariable UUID versionId
+    ) {
+        return ResponseEntity.ok(crdtService.getVersionContent(documentId, versionId));
     }
 }

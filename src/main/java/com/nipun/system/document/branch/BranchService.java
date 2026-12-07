@@ -254,6 +254,13 @@ public class BranchService {
 
         PermissionUtils.checkUserCanWrite(userId, document);
 
+        if (document.isSharedDocument()) {
+            log.warn("Document operation rejected: operation=mergeBranches, "
+                    + "reason=CollaborativeDocumentException, documentId={}, branchId={}, userId={}",
+                    documentId, branchId, userId);
+            throw new CollaborativeDocumentException();
+        }
+
         var baseBranch = branchRepository
                 .findByPublicIdAndDocumentId(branchId, document.getId())
                 .orElseThrow(BranchNotFoundException::new);

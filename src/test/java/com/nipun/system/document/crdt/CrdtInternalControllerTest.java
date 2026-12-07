@@ -33,6 +33,7 @@ class CrdtInternalControllerTest {
     static final String SECRET = "test-internal-secret";
     private static final UUID DOCUMENT = new UUID(0, 1);
     private static final UUID BRANCH = new UUID(0, 2);
+    private static final UUID VERSION = new UUID(0, 3);
     private static final String PATH = "/api/internal/crdt/documents/" + DOCUMENT + "/branches/" + BRANCH;
 
     @Autowired
@@ -89,5 +90,21 @@ class CrdtInternalControllerTest {
         when(service.getContent(DOCUMENT, BRANCH)).thenThrow(new BranchNotFoundException());
         mvc.perform(get(PATH).header(InternalSecretFilter.HEADER, SECRET))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void returnsVersionContentWithValidSecret() throws Exception {
+        when(service.getVersionContent(DOCUMENT, VERSION)).thenReturn(new ContentResponse("{\"type\":\"doc\"}"));
+        mvc.perform(get("/api/internal/crdt/documents/" + DOCUMENT + "/versions/" + VERSION)
+                        .header(InternalSecretFilter.HEADER, SECRET))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("{\"type\":\"doc\"}"));
+    }
+
+    @Test
+    void rejectsVersionContentWithoutSecret() throws Exception {
+        mvc.perform(get("/api/internal/crdt/documents/" + DOCUMENT + "/versions/" + VERSION))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(service);
     }
 }

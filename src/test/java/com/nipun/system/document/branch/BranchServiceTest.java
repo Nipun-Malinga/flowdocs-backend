@@ -609,6 +609,25 @@ class BranchServiceTest {
     class MergeBranchesTests {
 
         @Test
+        @DisplayName("Should reject REST merges on shared (collaborative) documents")
+        void shouldRejectMergeOnSharedDocument() {
+            try (MockedStatic<UserIdUtils> mockedUserIdUtils = mockStatic(UserIdUtils.class);
+                 MockedStatic<PermissionUtils> mockedPermissionUtils = mockStatic(PermissionUtils.class)) {
+
+                mockedUserIdUtils.when(UserIdUtils::getUserIdFromContext).thenReturn(testUserId);
+                mockedPermissionUtils.when(() ->
+                        PermissionUtils.checkUserCanWrite(testUserId, testDocument)
+                ).thenAnswer(_ -> null);
+                testDocument.addSharedDocument(new SharedDocument());
+                when(documentRepository.findByPublicId(testDocumentId)).thenReturn(Optional.of(testDocument));
+
+                assertThatThrownBy(() -> branchService.mergeBranches(testDocumentId, testBranchId, testMergeBranchId))
+                        .isInstanceOf(CollaborativeDocumentException.class);
+                verify(branchRepository, never()).save(any());
+            }
+        }
+
+        @Test
         @DisplayName("Should merge branches successfully")
         void shouldMergeBranchesSuccessfully() {
             try (MockedStatic<UserIdUtils> mockedUserIdUtils = mockStatic(UserIdUtils.class);

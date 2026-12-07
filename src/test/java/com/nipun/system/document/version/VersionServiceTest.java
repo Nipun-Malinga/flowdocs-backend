@@ -386,6 +386,30 @@ class VersionServiceTest {
         class MergeVersionToBranchTests {
 
             @Test
+            @DisplayName("Should reject REST merges on shared (collaborative) documents")
+            void shouldRejectMergeOnSharedDocument() {
+                try (MockedStatic<com.nipun.system.shared.utils.UserIdUtils> userIdUtils =
+                             mockStatic(com.nipun.system.shared.utils.UserIdUtils.class);
+                     MockedStatic<com.nipun.system.document.permission.PermissionUtils> permissionUtils =
+                             mockStatic(com.nipun.system.document.permission.PermissionUtils.class)) {
+
+                    userIdUtils.when(com.nipun.system.shared.utils.UserIdUtils::getUserIdFromContext)
+                            .thenReturn(testUserId);
+                    permissionUtils.when(() -> com.nipun.system.document.permission.PermissionUtils
+                                    .checkUserCanWrite(testUserId, testDocument))
+                            .thenAnswer(_ -> null);
+                    testDocument.addSharedDocument(new com.nipun.system.document.share.SharedDocument());
+                    when(documentRepository.findByPublicId(testDocumentId))
+                            .thenReturn(Optional.of(testDocument));
+
+                    assertThatThrownBy(() -> versionService.mergeVersionToBranch(
+                            testDocumentId, testBranchId, testVersionId))
+                            .isInstanceOf(com.nipun.system.document.branch.exceptions.CollaborativeDocumentException.class);
+                    verify(branchRepository, never()).save(any());
+                }
+            }
+
+            @Test
             @DisplayName("Should merge version to branch successfully")
             void shouldMergeVersionToBranchSuccessfully() {
                 try (MockedStatic<com.nipun.system.shared.utils.UserIdUtils> userIdUtils =
