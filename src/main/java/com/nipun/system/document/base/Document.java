@@ -2,6 +2,7 @@ package com.nipun.system.document.base;
 
 import com.nipun.system.document.Status;
 import com.nipun.system.document.branch.Branch;
+import com.nipun.system.document.branch.exceptions.CollaborativeDocumentException;
 import com.nipun.system.document.folder.Folder;
 import com.nipun.system.document.share.SharedDocument;
 import com.nipun.system.user.User;
@@ -101,6 +102,12 @@ public class Document {
 
     public boolean isSharedDocument() {
         return sharedDocuments != null && !sharedDocuments.isEmpty();
+    }
+
+    /** Shared documents are edited through the CRDT server; REST content writes would be overwritten. */
+    public void assertNotCollaborative() {
+        if (isSharedDocument())
+            throw new CollaborativeDocumentException();
     }
 
     public void addSharedDocument(SharedDocument document) {

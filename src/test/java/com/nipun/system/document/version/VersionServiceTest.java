@@ -8,6 +8,8 @@ import com.nipun.system.document.base.exceptions.DocumentNotFoundException;
 import com.nipun.system.document.branch.Branch;
 import com.nipun.system.document.branch.BranchRepository;
 import com.nipun.system.document.branch.exceptions.BranchNotFoundException;
+import com.nipun.system.document.branch.exceptions.CollaborativeDocumentException;
+import com.nipun.system.document.share.SharedDocument;
 import com.nipun.system.document.content.Content;
 import com.nipun.system.document.diff.DiffUtils;
 import com.nipun.system.document.permission.PermissionUtils;
@@ -388,23 +390,20 @@ class VersionServiceTest {
             @Test
             @DisplayName("Should reject REST merges on shared (collaborative) documents")
             void shouldRejectMergeOnSharedDocument() {
-                try (MockedStatic<com.nipun.system.shared.utils.UserIdUtils> userIdUtils =
-                             mockStatic(com.nipun.system.shared.utils.UserIdUtils.class);
-                     MockedStatic<com.nipun.system.document.permission.PermissionUtils> permissionUtils =
-                             mockStatic(com.nipun.system.document.permission.PermissionUtils.class)) {
+                try (MockedStatic<UserIdUtils> userIdUtils = mockStatic(UserIdUtils.class);
+                     MockedStatic<PermissionUtils> permissionUtils = mockStatic(PermissionUtils.class)) {
 
-                    userIdUtils.when(com.nipun.system.shared.utils.UserIdUtils::getUserIdFromContext)
+                    userIdUtils.when(UserIdUtils::getUserIdFromContext)
                             .thenReturn(testUserId);
-                    permissionUtils.when(() -> com.nipun.system.document.permission.PermissionUtils
-                                    .checkUserCanWrite(testUserId, testDocument))
+                    permissionUtils.when(() -> PermissionUtils.checkUserCanWrite(testUserId, testDocument))
                             .thenAnswer(_ -> null);
-                    testDocument.addSharedDocument(new com.nipun.system.document.share.SharedDocument());
+                    testDocument.addSharedDocument(new SharedDocument());
                     when(documentRepository.findByPublicId(testDocumentId))
                             .thenReturn(Optional.of(testDocument));
 
                     assertThatThrownBy(() -> versionService.mergeVersionToBranch(
                             testDocumentId, testBranchId, testVersionId))
-                            .isInstanceOf(com.nipun.system.document.branch.exceptions.CollaborativeDocumentException.class);
+                            .isInstanceOf(CollaborativeDocumentException.class);
                     verify(branchRepository, never()).save(any());
                 }
             }

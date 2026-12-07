@@ -6,7 +6,6 @@ import com.nipun.system.document.base.dtos.ContentResponse;
 import com.nipun.system.document.base.exceptions.DocumentNotFoundException;
 import com.nipun.system.document.branch.BranchRepository;
 import com.nipun.system.document.branch.exceptions.BranchNotFoundException;
-import com.nipun.system.document.branch.exceptions.CollaborativeDocumentException;
 import com.nipun.system.document.diff.DiffUtils;
 import com.nipun.system.document.diff.dtos.DiffResponse;
 import com.nipun.system.document.permission.PermissionUtils;
@@ -176,13 +175,7 @@ public class VersionService {
                 .orElseThrow(DocumentNotFoundException::new);
 
         PermissionUtils.checkUserCanWrite(userId, document);
-
-        if (document.isSharedDocument()) {
-            log.warn("Document operation rejected: operation=mergeVersionToBranch, "
-                    + "reason=CollaborativeDocumentException, documentId={}, branchId={}, userId={}",
-                    documentId, branchId, userId);
-            throw new CollaborativeDocumentException();
-        }
+        document.assertNotCollaborative();
 
         var branch = branchRepository
                 .findByPublicIdAndDocumentId(branchId, document.getId())

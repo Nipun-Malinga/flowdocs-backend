@@ -30,4 +30,7 @@ public interface VersionRepository extends JpaRepository<Version, Long>, JpaSpec
     Optional<Version> findDocumentBranchVersion(@Param("publicId") UUID publicId, @Param("documentId") Long documentId);
 
     Optional<Version> findByPublicIdAndBranchDocumentId(UUID versionId, Long documentId);
+
+    @EntityGraph(attributePaths = {"content"})
+    Optional<Version> findByPublicIdAndBranchDocumentPublicId(UUID versionId, UUID documentId);
 }

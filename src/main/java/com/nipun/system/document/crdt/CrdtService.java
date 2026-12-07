@@ -1,8 +1,6 @@
 package com.nipun.system.document.crdt;
 
 import com.nipun.system.document.base.dtos.ContentResponse;
-import com.nipun.system.document.base.DocumentRepository;
-import com.nipun.system.document.base.exceptions.DocumentNotFoundException;
 import com.nipun.system.document.branch.Branch;
 import com.nipun.system.document.branch.BranchRepository;
 import com.nipun.system.document.branch.exceptions.BranchNotFoundException;
@@ -24,7 +22,6 @@ import java.util.UUID;
 public class CrdtService {
     private final BranchRepository branchRepository;
     private final VersionRepository versionRepository;
-    private final DocumentRepository documentRepository;
 
     @Transactional(readOnly = true)
     public ContentResponse getContent(UUID documentId, UUID branchId) {
@@ -39,13 +36,10 @@ public class CrdtService {
 
     @Transactional(readOnly = true)
     public ContentResponse getVersionContent(UUID documentId, UUID versionId) {
-        var document = documentRepository
-                .findByPublicId(documentId)
-                .orElseThrow(DocumentNotFoundException::new);
-        var version = versionRepository
-                .findByPublicIdAndBranchDocumentId(versionId, document.getId())
+        return versionRepository
+                .findByPublicIdAndBranchDocumentPublicId(versionId, documentId)
+                .map(version -> new ContentResponse(version.getVersionContent()))
                 .orElseThrow(VersionNotFoundException::new);
-        return new ContentResponse(version.getVersionContent());
     }
 
     private Branch findActiveBranch(UUID documentId, UUID branchId) {

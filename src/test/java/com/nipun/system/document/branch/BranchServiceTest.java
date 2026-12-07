@@ -86,7 +86,6 @@ class BranchServiceTest {
         this.testDocument.setPublicId(testDocumentId);
         this.testDocument.setTitle("New Document");
         this.testDocument.setStatus(Status.PRIVATE);
-        this.testDocument.setTrashed(false);
         this.testDocument.setFavorite(false);
         this.testDocument.setCreatedAt(LocalDateTime.now());
         this.testDocument.setUpdatedAt(LocalDateTime.now());
