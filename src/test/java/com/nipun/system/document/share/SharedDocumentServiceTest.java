@@ -18,6 +18,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -135,6 +137,49 @@ class SharedDocumentServiceTest {
                 verify(sharedDocumentFactory).createNewSharedDocument(testSharedUser, testDocument);
                 verify(documentRepository).save(testDocument);
                 verify(sharedDocumentMapper).toSharedDocumentDto(testSharedDocument);
+            }
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = Permission.class, names = {"READ_ONLY", "READ_WRITE"})
+        void storesRequestedPermissionWhenPermissionIsGrantable(Permission permission) {
+            try (MockedStatic<com.nipun.system.shared.utils.UserIdUtils> userIdUtils =
+                         mockStatic(com.nipun.system.shared.utils.UserIdUtils.class)) {
+
+                userIdUtils.when(com.nipun.system.shared.utils.UserIdUtils::getUserIdFromContext)
+                        .thenReturn(testUserId);
+                testShareDocumentRequest.setPermission(permission);
+
+                when(documentRepository.findByPublicIdAndOwnerId(testDocumentId, testUserId))
+                        .thenReturn(Optional.of(testDocument));
+                when(userRepository.findById(testSharedUserId))
+                        .thenReturn(Optional.of(testSharedUser));
+                when(sharedDocumentRepository.findByDocumentIdAndSharedUserId(testDocument.getId(), testSharedUserId))
+                        .thenReturn(Optional.empty());
+                when(sharedDocumentFactory.createNewSharedDocument(testSharedUser, testDocument))
+                        .thenReturn(testSharedDocument);
+
+                sharedDocumentService.shareDocument(testDocumentId, testShareDocumentRequest);
+
+                assertEquals(permission, testSharedDocument.getPermission());
+                verify(documentRepository).save(testDocument);
+            }
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = Permission.class, names = {"UNAUTHORIZED", "ADMIN"})
+        void throwsIllegalArgumentExceptionWhenPermissionIsNotGrantable(Permission permission) {
+            try (MockedStatic<com.nipun.system.shared.utils.UserIdUtils> userIdUtils =
+                         mockStatic(com.nipun.system.shared.utils.UserIdUtils.class)) {
+
+                userIdUtils.when(com.nipun.system.shared.utils.UserIdUtils::getUserIdFromContext)
+                        .thenReturn(testUserId);
+                testShareDocumentRequest.setPermission(permission);
+
+                assertThrows(IllegalArgumentException.class,
+                        () -> sharedDocumentService.shareDocument(testDocumentId, testShareDocumentRequest));
+
+                verifyNoInteractions(documentRepository, userRepository, sharedDocumentRepository, sharedDocumentFactory);
             }
         }
 
@@ -378,7 +423,7 @@ class SharedDocumentServiceTest {
                 assertThrows(UnauthorizedDocumentException.class,
                         () -> sharedDocumentService.removeDocumentAccess(testDocumentId));
 
-                verify(sharedDocumentRepository, never()).delete(any());
+                verify(sharedDocumentRepository, never()).delete(any(SharedDocument.class));
             }
         }
 

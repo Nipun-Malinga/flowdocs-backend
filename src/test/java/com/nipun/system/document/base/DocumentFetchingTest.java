@@ -76,7 +76,7 @@ class DocumentFetchingTest {
                 document.setTitle("Document %02d".formatted(i));
                 document.setOwner(owner);
                 document.setStatus(Status.PRIVATE);
-                document.setTrashed(trashed);
+                if (trashed) document.trash();
                 entityManager.persist(document);
                 var main = addBranch(document, "main", false);
                 if (trashed) mainBranchIds.add(main.getPublicId());
@@ -96,7 +96,7 @@ class DocumentFetchingTest {
         foreign.setTitle("Document 00");
         foreign.setOwner(recipient);
         foreign.setStatus(Status.PRIVATE);
-        foreign.setTrashed(true);
+        foreign.trash();
         entityManager.persist(foreign);
         addBranch(foreign, "main", false);
         entityManager.flush();
@@ -112,7 +112,7 @@ class DocumentFetchingTest {
                         new TrashedDocumentFilter(null, null))
                 : new DocumentSpecification().buildSpecification(ownerId,
                         new DocumentFilter(null, null, null));
-        var page = repository.findAllWithDetails(specification,
+        var page = repository.findAll(specification,
                 PageRequest.of(0, size, Sort.by("title")));
         var responses = page.map(mapper::toDto);
 
@@ -172,7 +172,7 @@ class DocumentFetchingTest {
     void preservesFiltersAndOffsetAndSkipsFetchesForEmptyPages() {
         var specification = new TrashedDocumentSpecification().buildSpecification(ownerId,
                 new TrashedDocumentFilter("Document 04", Status.PRIVATE));
-        var page = repository.findAllWithDetails(specification, PageRequest.of(0, 5));
+        var page = repository.findAll(specification, PageRequest.of(0, 5));
         assertThat(page.map(mapper::toDto).getContent()).singleElement().satisfies(response -> {
             assertThat(response.getTitle()).isEqualTo("Document 04");
             assertThat(response.isShared()).isTrue();
@@ -181,7 +181,7 @@ class DocumentFetchingTest {
 
         entityManager.clear();
         statistics().clear();
-        var empty = repository.findAllWithDetails(specification, PageRequest.of(1, 5));
+        var empty = repository.findAll(specification, PageRequest.of(1, 5));
         assertThat(empty.getContent()).isEmpty();
         assertThat(empty.getTotalElements()).isEqualTo(1);
         assertThat(statistics().getPrepareStatementCount()).isEqualTo(2);
@@ -192,7 +192,7 @@ class DocumentFetchingTest {
     void preservesOrderOnSubsequentPages() {
         var specification = new TrashedDocumentSpecification().buildSpecification(ownerId,
                 new TrashedDocumentFilter(null, null));
-        var page = repository.findAllWithDetails(specification,
+        var page = repository.findAll(specification,
                 PageRequest.of(1, 5, Sort.by(Sort.Direction.DESC, "title")));
         assertThat(page.map(mapper::toDto).getContent()).extracting("title")
                 .containsExactly("Document 19", "Document 18", "Document 17", "Document 16", "Document 15");
@@ -203,7 +203,7 @@ class DocumentFetchingTest {
     @Test
     void doesNotLoadFoldersOrTheirAncestorsDuringTrashMapping() {
         var documents = entityManager.createQuery(
-                        "select d from Document d where d.trashed = true and d.owner.id = :ownerId",
+                        "select d from Document d where d.trashedAt is not null and d.owner.id = :ownerId",
                         Document.class)
                 .setParameter("ownerId", ownerId)
                 .getResultList();
@@ -219,7 +219,7 @@ class DocumentFetchingTest {
 
         var specification = new TrashedDocumentSpecification().buildSpecification(ownerId,
                 new TrashedDocumentFilter(null, null));
-        var responses = repository.findAllWithDetails(specification,
+        var responses = repository.findAll(specification,
                 PageRequest.of(0, 20, Sort.by("title"))).map(mapper::toDto);
 
         assertThat(responses.getContent()).hasSize(20);
@@ -231,7 +231,7 @@ class DocumentFetchingTest {
     @Test
     void fetchesCompleteCollectionsForDocumentsWithMultipleSharedUsersAndBranches() {
         var document = entityManager.createQuery(
-                        "select d from Document d where d.trashed = true and d.owner.id = :ownerId and d.title = :title",
+                        "select d from Document d where d.trashedAt is not null and d.owner.id = :ownerId and d.title = :title",
                         Document.class)
                 .setParameter("ownerId", ownerId)
                 .setParameter("title", "Document 00")
@@ -250,7 +250,7 @@ class DocumentFetchingTest {
 
         var specification = new TrashedDocumentSpecification().buildSpecification(ownerId,
                 new TrashedDocumentFilter(null, null));
-        var page = repository.findAllWithDetails(specification,
+        var page = repository.findAll(specification,
                 PageRequest.of(0, 5, Sort.by("title")));
 
         assertThat(page.getContent()).hasSize(5);
@@ -282,7 +282,7 @@ class DocumentFetchingTest {
         branch.setBranchName(name);
         branch.setDocument(document);
         branch.setOwner(document.getOwner());
-        branch.setTrashed(trashed);
+        if (trashed) branch.trash();
         entityManager.persist(branch);
         return branch;
     }

@@ -158,8 +158,6 @@ class VersionServiceTest {
                         .thenReturn(Optional.of(testDocument));
                 when(userRepository.findById(testUserId))
                         .thenReturn(Optional.of(testUser));
-                when(testDocument.getBranch(testBranchId))
-                        .thenReturn(testBranch);
                 when(versionFactory.createNewVersion(eq(testBranch), eq(testUser),
                         eq("Content"), eq("Test Version"), eq(Status.PRIVATE)))
                         .thenReturn(testVersion);

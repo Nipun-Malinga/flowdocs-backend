@@ -95,7 +95,6 @@ class DocumentServiceTest {
         this.testDocument.setPublicId(testDocumentId);
         this.testDocument.setTitle("New Document");
         this.testDocument.setStatus(Status.PRIVATE);
-        this.testDocument.setTrashed(false);
         this.testDocument.setFavorite(false);
         this.testDocument.setCreatedAt(LocalDateTime.now());
         this.testDocument.setUpdatedAt(LocalDateTime.now());
@@ -280,13 +279,13 @@ class DocumentServiceTest {
         void shouldReturnCorrectDocumentCount() {
             try (MockedStatic<UserIdUtils> mockedUtils = mockStatic(UserIdUtils.class)) {
                 mockedUtils.when(UserIdUtils::getUserIdFromContext).thenReturn(testUserId);
-                when(documentRepository.countAllByOwnerIdAndTrashedIsFalse(testUserId)).thenReturn(5);
+                when(documentRepository.countAllByOwnerIdAndTrashedAtIsNull(testUserId)).thenReturn(5);
 
                 CountResponse result = documentService.getDocumentCount();
 
                 assertThat(result).isNotNull();
                 assertThat(result.getCount()).isEqualTo(5L);
-                verify(documentRepository, times(1)).countAllByOwnerIdAndTrashedIsFalse(testUserId);
+                verify(documentRepository, times(1)).countAllByOwnerIdAndTrashedAtIsNull(testUserId);
             }
         }
     }

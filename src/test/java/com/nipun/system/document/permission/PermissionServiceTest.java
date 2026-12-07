@@ -51,7 +51,6 @@ class PermissionServiceTest {
         this.testDocument.setPublicId(testDocumentId);
         this.testDocument.setTitle("New Document");
         this.testDocument.setStatus(Status.PRIVATE);
-        this.testDocument.setTrashed(false);
         this.testDocument.setFavorite(false);
         this.testDocument.setCreatedAt(LocalDateTime.now());
         this.testDocument.setUpdatedAt(LocalDateTime.now());
@@ -62,6 +61,7 @@ class PermissionServiceTest {
         this.testBranch.setBranchName("Test Branch");
         this.testBranch.setContent(new Content());
         this.testBranch.setStatus(Status.PRIVATE);
+        this.testBranch.setDocument(testDocument);
     }
 
     @Nested

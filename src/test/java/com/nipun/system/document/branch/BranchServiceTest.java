@@ -361,23 +361,21 @@ class BranchServiceTest {
         @Test
         @DisplayName("Should return branch count successfully")
         void shouldReturnBranchCountSuccessfully() {
-            try (MockedStatic<UserIdUtils> mockedUserIdUtils = mockStatic(UserIdUtils.class)) {
+            try (MockedStatic<UserIdUtils> mockedUserIdUtils = mockStatic(UserIdUtils.class);
+                 MockedStatic<PermissionUtils> mockedPermissionUtils = mockStatic(PermissionUtils.class)) {
                 mockedUserIdUtils.when(UserIdUtils::getUserIdFromContext)
                         .thenReturn(testUserId);
+                mockedPermissionUtils.when(() -> PermissionUtils.isUnauthorizedUser(testUserId, testDocument))
+                        .thenReturn(false);
 
-                when(documentRepository.findByPublicIdAndOwnerId(testDocumentId, testUserId))
+                when(documentRepository.findByPublicId(testDocumentId))
                         .thenReturn(Optional.of(testDocument));
-
                 when(branchRepository.countAllByDocumentId(testDocument.getId()))
                         .thenReturn(5);
 
                 CountResponse response = branchService.getAllBranchCount(testDocumentId);
 
-                assertThat(response).isNotNull();
                 assertThat(response.getCount()).isEqualTo(5L);
-
-                verify(documentRepository).findByPublicIdAndOwnerId(testDocumentId, testUserId);
-                verify(branchRepository).countAllByDocumentId(testDocument.getId());
             }
         }
 
@@ -388,11 +386,31 @@ class BranchServiceTest {
                 mockedUserIdUtils.when(UserIdUtils::getUserIdFromContext)
                         .thenReturn(testUserId);
 
-                when(documentRepository.findByPublicIdAndOwnerId(testDocumentId, testUserId))
+                when(documentRepository.findByPublicId(testDocumentId))
                         .thenReturn(Optional.empty());
 
                 assertThatThrownBy(() -> branchService.getAllBranchCount(testDocumentId))
                         .isInstanceOf(DocumentNotFoundException.class);
+
+                verify(branchRepository, never()).countAllByDocumentId(any());
+            }
+        }
+
+        @Test
+        @DisplayName("Should throw UnauthorizedDocumentException when user has no access")
+        void throwsUnauthorizedDocumentExceptionWhenUserHasNoAccess() {
+            try (MockedStatic<UserIdUtils> mockedUserIdUtils = mockStatic(UserIdUtils.class);
+                 MockedStatic<PermissionUtils> mockedPermissionUtils = mockStatic(PermissionUtils.class)) {
+                mockedUserIdUtils.when(UserIdUtils::getUserIdFromContext)
+                        .thenReturn(testUserId);
+                mockedPermissionUtils.when(() -> PermissionUtils.isUnauthorizedUser(testUserId, testDocument))
+                        .thenReturn(true);
+
+                when(documentRepository.findByPublicId(testDocumentId))
+                        .thenReturn(Optional.of(testDocument));
+
+                assertThatThrownBy(() -> branchService.getAllBranchCount(testDocumentId))
+                        .isInstanceOf(UnauthorizedDocumentException.class);
 
                 verify(branchRepository, never()).countAllByDocumentId(any());
             }
@@ -524,6 +542,7 @@ class BranchServiceTest {
         @Test
         @DisplayName("Should return diffs for public branches without authorization")
         void shouldReturnDiffsForPublicBranches() {
+            testDocument.setStatus(Status.PUBLIC);
             testBranch.setStatus(Status.PUBLIC);
             testMergeBranch.setStatus(Status.PUBLIC);
 
